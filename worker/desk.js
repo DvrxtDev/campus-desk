@@ -43,8 +43,10 @@ async function route(request, db, bucket, preview = false) {
     !request.headers.has("Authorization") &&
     (preview || request.headers.has("oai-authenticated-user-id")) &&
     /^(lookups|found-items(\/\d+)?|images\/[a-f0-9-]+)$/.test(path);
-  if (visitor && path === "lookups") await seed(db);
-  if (path === "lookups") await ensureDesks(db);
+  if (path === "lookups") {
+    await seed(db);
+    await ensureDesks(db);
+  }
   const user = visitor
     ? { id: 0, role: "visitor" }
     : await currentUser(db, request);

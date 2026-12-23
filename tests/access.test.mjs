@@ -749,6 +749,12 @@ test("signing out ends only the current session", async () => {
   await api("auth/logout", student, "POST");
   await api("claims", student, "GET", null, 401);
   await api("claims", other);
+  const fresh = memory();
+  migrate(fresh.db, migrations);
+  const restarted = apiFor(fresh.d1);
+  await restarted("lookups", student, "GET", null, 401);
+  assert.equal((await login(restarted, "student")).user.name, "Mina Chen");
+  assert.equal((await restarted("found-items", await login(restarted, "student"))).length, 7);
 });
 test("an open in-person check blocks approval until staff confirm it", async () => {
   const { api, student, staff } = await setup();
