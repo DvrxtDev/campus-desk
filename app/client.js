@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export async function request(path, token, method = "GET", body, signal) {
   const response = await fetch("/api/" + path, {
@@ -19,6 +19,8 @@ export async function request(path, token, method = "GET", body, signal) {
       window.dispatchEvent(new Event("session-ended"));
     throw error;
   }
+  if (method !== "GET" && /^(lost-reports|notifications)\b/.test(path))
+    window.dispatchEvent(new Event("matches-changed"));
   return data;
 }
 
@@ -44,7 +46,8 @@ export function useData(path, token) {
       });
     return () => controller.abort();
   }, [path, token, attempt]);
-  return { ...state, reload: () => setAttempt((value) => value + 1) };
+  const reload = useCallback(() => setAttempt((value) => value + 1), []);
+  return { ...state, reload };
 }
 
 export const today = () =>
