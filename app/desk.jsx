@@ -292,7 +292,7 @@ function Editor({ token, params, lookups, admin }) {
                   <input
                     name="date"
                     type="date"
-                    defaultValue={old.date || today()}
+                    defaultValue={old.date || (kind === "lost" ? "" : today())}
                     min="1900-01-01"
                     max={today()}
                     required
