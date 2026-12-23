@@ -49,7 +49,7 @@ export async function claims(db, user, method, key, action, body) {
       check(pass.results.length,409,"Only an expired or missing pass for an uncollected item can be renewed.");
       return pass.results[0];
     }
-    const revision = body.revision === undefined ? target.revision : id(body.revision);
+    const revision = id(body.revision);
     check(revision === target.revision, 409, conflict);
     if (action === "request") {
       const mode = body.mode;
@@ -125,7 +125,7 @@ export async function claims(db, user, method, key, action, body) {
   const old = await db.prepare("SELECT claimant_id,verification_state,revision FROM claims WHERE id=?").bind(key).first();
   check(old, 404, "Record not found.");
   check(old.claimant_id === user.id, 403, "Private claim.");
-  const revision = body.revision === undefined ? old.revision : id(body.revision);
+  const revision = id(body.revision);
   check(revision === old.revision, 409, conflict);
   const guard = " WHERE id=? AND claimant_id=? AND revision=? AND decision='Pending' RETURNING id";
   let statement;

@@ -259,6 +259,7 @@ test("cross-campus claims, edits and pickups follow desk assignment", async () =
   await api("claims/1", updated, "GET", null, 404);
   await api("claims/" + c.id + "/decision", updated, "POST", {
     decision: "Approved",
+    revision: 1,
   });
   const waiting = await api("claims/" + c.id, await login(api,"rival"));
   assert.equal(waiting.status,"Awaiting intake");
@@ -313,7 +314,7 @@ test("physical intake and storage are private, revision guarded and auditable",a
  const rival=await login(api,"rival");
  const claim=await api("claims",rival,"POST",{item_id:found.id,evidence:"Blue case with initials"},201);
  await api(path,staff,"PATCH",{action:"archive",revision:3,reason:"Unclaimed review"},409);
- await api("claims/"+claim.id,rival,"DELETE");
+ await api("claims/"+claim.id,rival,"DELETE",{revision:1});
  await api(path,staff,"PATCH",{action:"archive",revision:3,reason:"Unclaimed review"});
  assert.equal((await api("found-items/"+found.id)).status,"Archived");
  assert.equal((await api("found-items")).some(r=>r.id===found.id),false);
@@ -336,6 +337,7 @@ test("proof requests, in-person checks and private claim timelines", async () =>
   await api("claims/" + claim.id + "/request", staff, "POST", {
     mode: "additional",
     question: "What are the last two characters on the label?",
+    revision: 1,
   });
   const requested = await api("claims/" + claim.id, student);
   assert.equal(requested.verification_state, "More proof requested");
@@ -343,6 +345,7 @@ test("proof requests, in-person checks and private claim timelines", async () =>
   await api("claims/" + claim.id, rival, "GET", null, 404);
   await api("claims/" + claim.id, student, "PATCH", {
     proof_response: "The label ends in K7.",
+    revision: requested.revision,
   });
   const answered = await api("claims/" + claim.id, student);
   assert.equal(answered.verification_state, "Resubmitted");
@@ -354,6 +357,7 @@ test("proof requests, in-person checks and private claim timelines", async () =>
   await api("claims/" + claim.id + "/request", staff, "POST", {
     mode: "in_person",
     question: "Bring the matching charger to the Main Campus desk.",
+    revision: answered.revision,
   });
   const inPerson = await api("claims/" + claim.id, student);
   assert.equal(inPerson.verification_state, "In-person check");
@@ -368,13 +372,14 @@ test("approving one claim closes competitors and logs each decision", async () =
     { item_id: 24, evidence: "private detail" },
     201,
   );
-  await api("claims/1/decision", staff, "POST", { decision: "Approved" });
-  assert.equal((await api("claims/" + c.id, student)).decision, "Rejected");
+  await api("claims/1/decision", staff, "POST", { decision: "Approved", revision: 1 });
+  const rejected = await api("claims/" + c.id, student);
+  assert.equal(rejected.decision, "Rejected");
   await api(
     "claims/" + c.id + "/decision",
     staff,
     "POST",
-    { decision: "Approved" },
+    { decision: "Approved", revision: rejected.revision },
     409,
   );
   const events = (await api("admin/audit", admin)).events;
@@ -389,7 +394,7 @@ test("audit failure rolls back changes", async () => {
   db.exec(
     "CREATE TRIGGER stop_audit BEFORE INSERT ON audit_logs BEGIN SELECT RAISE(ABORT,'simulated failure');END",
   );
-  await api("claims/1/decision", admin, "POST", { decision: "Approved" }, 500);
+  await api("claims/1/decision", admin, "POST", { decision: "Approved", revision: 1 }, 500);
   assert.equal((await api("claims/1", admin)).decision, "Pending");
 });
 
@@ -642,7 +647,7 @@ test("a failed claim timeline insert rolls back both creation and evidence edits
   db.exec("DROP TRIGGER stop_timeline");
   const claim=await api("claims",student,"POST",{item_id:24,evidence:"Original proof"},201);
   db.exec("CREATE TRIGGER stop_timeline BEFORE INSERT ON claim_events BEGIN SELECT RAISE(ABORT,'simulated timeline failure'); END");
-  await api("claims/"+claim.id,student,"PATCH",{evidence:"Changed proof"},500);
+  await api("claims/"+claim.id,student,"PATCH",{evidence:"Changed proof",revision:1},500);
   assert.equal((await api("claims/"+claim.id,student)).evidence,"Original proof");
 });
 
@@ -650,7 +655,7 @@ test("expired pickup passes can be renewed only by assigned staff and cannot be 
   const {api, student, staff, admin, db} = await setup();
   const c = await api("claims",student,"POST",{item_id:24,evidence:"Distinctive tag inside"},201);
   const path = "claims/"+c.id;
-  await api(path+"/decision",staff,"POST",{decision:"Approved"});
+  await api(path+"/decision",staff,"POST",{decision:"Approved",revision:1});
   const deskReady = async () => (await api("admin/staff",admin)).desks.find(d=>d.id===1).ready;
   assert.equal(await deskReady(),0);
   await api(path+"/renew-pass",staff,"POST",{},409);
@@ -743,4 +748,11 @@ test("signing out ends only the current session", async () => {
   await api("auth/logout", student, "POST");
   await api("claims", student, "GET", null, 401);
   await api("claims", other);
+});
+test("claim changes without a revision are refused", async () => {
+  const { api, student, staff } = await setup();
+  await api("claims/1/decision", staff, "POST", { decision: "Approved" }, 400);
+  const { id } = await api("claims", student, "POST", { item_id: 24, evidence: "Tag inside" }, 201);
+  await api("claims/" + id, student, "PATCH", { evidence: "Other tag" }, 400);
+  await api("claims/" + id, student, "DELETE", {}, 400);
 });
