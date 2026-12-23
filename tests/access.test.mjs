@@ -736,3 +736,11 @@ test("failed audit leaves both the report and its original locations intact", as
   assert.equal(row.title,item.title);
   assert.deepEqual(row.alternatives.map(p=>p.location_id),[2]);
 });
+
+test("signing out ends only the current session", async () => {
+  const { api, student } = await setup();
+  const other = await login(api, "student");
+  await api("auth/logout", student, "POST");
+  await api("claims", student, "GET", null, 401);
+  await api("claims", other);
+});

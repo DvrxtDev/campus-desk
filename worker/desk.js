@@ -4,6 +4,7 @@ import { check, id } from "./rules.js";
 import { management } from "./management.js";
 import { seed, ensureDesks } from "./seed.js";
 import { signIn, currentUser } from "./login.js";
+import { digestToken, sessionToken } from "./tokens.js";
 import { items } from "./items.js";
 import { claims } from "./claims.js";
 import { notifications } from "./match-notifications.js";
@@ -51,8 +52,8 @@ async function route(request, db, bucket, preview = false) {
     return readImage(db, bucket, path.slice(7), user);
   if (path === "auth/logout" && method === "POST") {
     await db
-      .prepare("DELETE FROM sessions WHERE user_id=?")
-      .bind(user.id)
+      .prepare("DELETE FROM sessions WHERE digest=?")
+      .bind(await digestToken(sessionToken(request)))
       .run();
     return json({ ok: true });
   }

@@ -80,7 +80,7 @@ Base path: `/api/`. JSON requests and responses unless reading a JPEG. Protected
 | GET | /info | Demo availability |
 | POST | /auth/register | Create student |
 | POST | /auth/login | Authenticate |
-| POST | /auth/logout | Revoke account sessions |
+| POST | /auth/logout | Revoke the current session |
 | GET | /lookups | Category and location directory |
 | GET, POST | /lost-reports | Own reports / create |
 | GET, PATCH, DELETE | /lost-reports/:id | Read/update/delete own record |
