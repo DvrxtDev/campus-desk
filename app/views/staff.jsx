@@ -77,12 +77,17 @@ export function StaffDesk({ token, pickup, params, user }) {
   const [notice, setNotice] = useState("");
   const [verificationNote, setVerificationNote] = useState("");
   const [pickupCode, setPickupCode] = useState("");
+  const [checkedInPerson, setCheckedInPerson] = useState(false);
   const itemId = params.get("item");
   function closeDialog() {
     setSelected(null);
     setVerificationNote("");
     setPickupCode("");
+    setCheckedInPerson(false);
   }
+  const needsInPersonCheck =
+    selected?.mode === "approve" &&
+    selected.claim.verification_state === "In-person check";
   function perform() {
     const { claim, mode } = selected;
     const change = ACTIONS[mode];
@@ -95,7 +100,13 @@ export function StaffDesk({ token, pickup, params, user }) {
               question: verificationNote,
               revision: claim.revision,
             }
-          : { ...change.body, revision: claim.revision };
+          : {
+              ...change.body,
+              revision: claim.revision,
+              ...(mode === "approve" && checkedInPerson
+                ? { in_person_confirmed: true }
+                : {}),
+            };
     action.run(async () => {
       try {
         await request(
@@ -367,7 +378,8 @@ export function StaffDesk({ token, pickup, params, user }) {
           disabled={
             (["request", "inperson"].includes(selected.mode) &&
               verificationNote.trim().length < 3) ||
-            (selected.mode === "pickup" && pickupCode.trim().length < 6)
+            (selected.mode === "pickup" && pickupCode.trim().length < 6) ||
+            (needsInPersonCheck && !checkedInPerson)
           }
           onClose={closeDialog}
           onConfirm={perform}
@@ -404,6 +416,16 @@ export function StaffDesk({ token, pickup, params, user }) {
                 value={pickupCode}
                 onChange={(event) => setPickupCode(event.target.value)}
               />
+            </label>
+          )}
+          {needsInPersonCheck && (
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={checkedInPerson}
+                onChange={(event) => setCheckedInPerson(event.target.checked)}
+              />
+              {t("I completed the in-person check with this student.")}
             </label>
           )}
           {["approve", "request", "inperson"].includes(selected.mode) && (

@@ -749,6 +749,15 @@ test("signing out ends only the current session", async () => {
   await api("claims", student, "GET", null, 401);
   await api("claims", other);
 });
+test("an open in-person check blocks approval until staff confirm it", async () => {
+  const { api, student, staff } = await setup();
+  const { id } = await api("claims", student, "POST", { item_id: 24, evidence: "Tag inside" }, 201);
+  const path = "claims/" + id;
+  const rev = async () => (await api(path, staff)).revision;
+  await api(path + "/request", staff, "POST", { mode: "in_person", question: "Bring your ID", revision: await rev() });
+  await api(path + "/decision", staff, "POST", { decision: "Approved", revision: await rev() }, 409);
+  await api(path + "/decision", staff, "POST", { decision: "Approved", revision: await rev(), in_person_confirmed: true });
+});
 test("claim changes without a revision are refused", async () => {
   const { api, student, staff } = await setup();
   await api("claims/1/decision", staff, "POST", { decision: "Approved" }, 400);

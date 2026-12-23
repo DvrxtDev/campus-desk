@@ -68,6 +68,13 @@ export async function claims(db, user, method, key, action, body) {
     check(action === "decision", 404, "Route not found.");
     const { decision } = body;
     check(["Approved", "Rejected"].includes(decision), 400, "Invalid decision.");
+    check(
+      decision !== "Approved" ||
+        target.verification_state !== "In-person check" ||
+        body.in_person_confirmed === true,
+      409,
+      "Complete the in-person check before approving.",
+    );
     const decided = now();
     const changes = [
       db.prepare(`UPDATE claims SET decision=?,reviewer_id=?,decided_at=?,verification_state=?,revision=revision+1 WHERE id=? AND revision=? AND decision='Pending' AND ${claimScope(user)} RETURNING id,decision`).bind(decision, user.id, decided, decision === "Approved" ? "Verified" : "Rejected", key, revision),
