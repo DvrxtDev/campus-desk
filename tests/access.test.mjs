@@ -742,6 +742,7 @@ test("failed audit leaves both the report and its original locations intact", as
   assert.deepEqual(row.alternatives.map(p=>p.location_id),[2]);
 });
 
+const photo = "data:image/jpeg;base64," + Buffer.from([255,216,255,...Array(80).fill(1),255,217]).toString("base64");
 test("signing out ends only the current session", async () => {
   const { api, student } = await setup();
   const other = await login(api, "student");
@@ -757,6 +758,24 @@ test("an open in-person check blocks approval until staff confirm it", async () 
   await api(path + "/request", staff, "POST", { mode: "in_person", question: "Bring your ID", revision: await rev() });
   await api(path + "/decision", staff, "POST", { decision: "Approved", revision: await rev() }, 409);
   await api(path + "/decision", staff, "POST", { decision: "Approved", revision: await rev(), in_person_confirmed: true });
+});
+test("a matching failure keeps the saved listing and its photo", async () => {
+  const { d1, db } = memory(); migrate(db, migrations);
+  const store = new Map();
+  const bucket = { put: async (k, v) => void store.set(k, v), delete: async (k) => void store.delete(k), get: async (k) => store.has(k) ? { body: store.get(k) } : null };
+  const call = async (path, token, method = "GET", data) => {
+    const r = await handleDesk(new Request("http://localhost/api/" + path, { method, headers: token ? { Authorization: "Bearer " + token } : {}, body: data ? JSON.stringify(data) : undefined }), d1, bucket, true);
+    return { status: r.status, body: await r.json() };
+  };
+  await call("lookups");
+  const { token } = (await call("auth/login", null, "POST", { email: "student@demo.test", password: "Campus2026!" })).body;
+  await call("lost-reports", token, "POST", { title: "Black headphone case", details: "Lost case", date: new Date(Date.now() + 28800000 - 86400000).toISOString().slice(0, 10), category_id: db.prepare("SELECT category_id c FROM found_items WHERE id=24").get().c, location_id: 1 });
+  const rival = (await call("auth/login", null, "POST", { email: "rival@demo.test", password: "Campus2026!" })).body.token;
+  db.exec("CREATE TRIGGER t BEFORE INSERT ON match_notifications BEGIN SELECT RAISE(ABORT,'x'); END");
+  const made = await call("found-items", rival, "POST", { title: "Black headphone case", details: "Zipped case", date: new Date(Date.now() + 28800000).toISOString().slice(0, 10), category_id: db.prepare("SELECT category_id c FROM found_items WHERE id=24").get().c, location_id: 1, image: photo });
+  assert.equal(made.status, 201);
+  const key = db.prepare("SELECT image_key k FROM found_items WHERE id=?").get(made.body.id).k;
+  assert.ok(store.has(key));
 });
 test("claim changes without a revision are refused", async () => {
   const { api, student, staff } = await setup();
