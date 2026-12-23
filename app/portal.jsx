@@ -81,17 +81,17 @@ export function Portal({
         ? "report?kind=" + (kind === "lost" && !admin ? "lost" : "found")
         : section;
   const current = items.find((item) => item[0] === active);
-  const crumb = login
-    ? "账号登录"
+  const [crumbZh, crumbEn] = login
+    ? ["账号登录", "Sign in"]
     : section === "item"
-      ? "物品详情"
+      ? ["物品详情", "Item details"]
       : section === "matches"
-        ? "失物匹配"
+        ? ["失物匹配", "Possible matches"]
         : section === "campus-map"
-          ? "地图查找"
+          ? ["地图查找", "Map search"]
           : section === "notifications"
-          ? "匹配通知"
-          : current?.[1] || "招领信息";
+            ? ["匹配通知", "Match notifications"]
+            : (current || items[0]).slice(1);
   return (
     <>
       <header
@@ -214,19 +214,23 @@ export function Portal({
         <div className="wrap campus-title">
           <div>校园失物招领</div>
           <span lang="en">Campus Lost &amp; Found System</span>
-          <nav className="crumb" aria-label={t("Breadcrumb")}>
+          <nav
+            className="crumb"
+            lang={zh ? "zh-CN" : "en"}
+            aria-label={t("Breadcrumb")}
+          >
             <img src="/nuist/icon-weizhi.png" alt="" />
             <a
               href="https://www.nuist.edu.cn/"
               target="_blank"
               rel="noreferrer"
             >
-              首页
+              {zh ? "首页" : "Home"}
             </a>
             <span>&gt;</span>
-            <a href="#/browse">失物招领</a>
+            <a href="#/browse">{zh ? "失物招领" : "Lost & Found"}</a>
             <span>&gt;</span>
-            {crumb}
+            {zh ? crumbZh : crumbEn}
           </nav>
         </div>
       </div>
