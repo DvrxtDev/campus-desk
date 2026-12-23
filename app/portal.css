@@ -1,0 +1,969 @@
+/* NUIST inner-page layout. Keep service actions available on short screens. */
+:root {
+  font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
+  --accent: #116d99;
+  --ink: #26323a;
+  --soft: #edf3f4;
+  --cream: #edf3f4;
+  --muted: #50636e;
+  --line: #d5e1e5;
+  --focus: #1977b5;
+  --max: 1440px;
+  --gutter: clamp(24px, 7.6vw, 155px);
+  --radius: 2px;
+  --control: 3px;
+  --gold: #d7a92e;
+  --rib: clamp(76px, 5.8vw, 98px);
+}
+body {
+  background: var(--soft);
+}
+.app-shell {
+  background: url(/nuist/ny-bg.png) left bottom / min(65vw, 1000px) auto
+    no-repeat;
+  overflow-x: clip;
+}
+.campus-head {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  padding: clamp(16px, 1.5vw, 30px) 0 clamp(16px, 1.5vw, 30px) 2.5vw;
+  color: white;
+  transition: padding 0.25s;
+}
+.campus-head.fixed,
+.campus-head.open {
+  padding-block: 12px;
+  background: linear-gradient(180deg, #004cb0 4%, #007db6 95%);
+  box-shadow: 0 3px 12px #05203b30;
+}
+.seal img {
+  display: block;
+  width: clamp(236px, 19vw, 330px);
+  height: auto;
+}
+.campus-tools {
+  margin-left: auto;
+  text-align: right;
+  text-shadow: 0 1px 4px #002542;
+}
+.quick-links,
+.shortcuts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.quick-links {
+  font-size: 0.9rem;
+  line-height: 22px;
+}
+.quick-links > * + * {
+  margin-left: 14px;
+  padding-left: 14px;
+  border-left: 1px solid #ffffff80;
+}
+.quick-links span {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.campus-head button {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: white;
+  padding: 0;
+  min-height: 0;
+  font: inherit;
+}
+.quick-links button {
+  padding-left: 14px;
+  border-left: 1px solid #ffffff80;
+  text-shadow: inherit;
+}
+.inbox-link {
+  position: relative;
+}
+.inbox-link b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  margin-left: 0.38rem;
+  padding-inline: 0.28rem;
+  border-radius: 999px;
+  color: #004b74;
+  background: white;
+  font-size: 0.72rem;
+  text-shadow: none;
+}
+.campus-head a:hover,
+.quick-links button:hover,
+.crumb a:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.shortcuts {
+  margin-top: 4px;
+  gap: clamp(20px, 2.45vw, 48px);
+  font-family: Cambria, "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-size: clamp(1rem, 1.23vw, 1.3125rem);
+  line-height: 1.75;
+}
+.campus-head .shortcuts > :is(a, button) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  color: white;
+  font: inherit;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 4px #002443,
+    0 0 9px #001e39;
+}
+.campus-head .shortcuts > :is(a, button) span:first-child {
+  font-size: 1.1rem;
+}
+.campus-head .shortcuts > :is(a, button) span:last-child {
+  font-size: 0.83rem;
+}
+.campus-head
+  .shortcuts
+  > :is(a, button):is(:hover, :focus-visible, [aria-current="page"]) {
+  color: #ffdf95;
+  text-decoration: none;
+}
+
+.campus-head .magnifier {
+  background: #1a72a7;
+  width: clamp(56px, 4.4vw, 74px);
+  height: clamp(48px, 3.7vw, 65px);
+  border-radius: 40px 0 0 40px;
+}
+.campus-head .magnifier:hover {
+  background: #125f8b;
+}
+.campus-head .mobile-toggle {
+  display: none;
+}
+.campus-head .fast-search {
+  display: flex;
+  position: absolute;
+  right: 1rem;
+  top: 100%;
+  background: white;
+  padding: 15px;
+  box-shadow: 0 8px 30px #01203233;
+  max-width: calc(100% - 2rem);
+  gap: 8px;
+}
+.fast-search input {
+  margin: 0;
+}
+.campus-head .fast-search button {
+  padding-inline: 1em;
+  background: var(--accent);
+}
+.gateway {
+  position: relative;
+  color: white;
+  background:
+    linear-gradient(#07284344, transparent 43%, #0a233447),
+    url(/nuist/banner-zzc3.png) center top/100% 42% no-repeat,
+    url(/nuist/banner-zzc4.png) center bottom/100% 37% no-repeat,
+    url(/nuist/ny-banner.jpg) center center/cover no-repeat;
+  height: clamp(360px, 32.8125vw, 670px);
+}
+.gateway.inner {
+  height: clamp(285px, 22vw, 385px);
+  background-position:
+    center,
+    top,
+    bottom,
+    center 43%;
+}
+.campus-title {
+  position: absolute;
+  inset: auto 0 calc(var(--rib) * 0.5 + 22px);
+  text-shadow: 0 2px 6px #03192db3;
+}
+.campus-title > div {
+  font-size: clamp(2rem, 2.65vw, 2.875rem);
+  line-height: 1.38;
+  letter-spacing: 0.03em;
+}
+.campus-title > span {
+  display: block;
+  text-transform: uppercase;
+  font:
+    normal clamp(1rem, 1.37vw, 1.5rem)/1.4 Arial,
+    sans-serif;
+  letter-spacing: 0.03em;
+}
+.crumb {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.94rem;
+  line-height: 1.8;
+  margin-top: clamp(42px, 6vw, 130px);
+}
+.inner .crumb {
+  margin-top: 14px;
+}
+.crumb img {
+  width: 16px;
+  height: auto;
+}
+.ribbon {
+  background: #136996 url(/nuist/leftNav-bg.png) center/100% 100% no-repeat;
+  border-radius: 999px;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-evenly;
+  align-items: stretch;
+  margin-top: calc(var(--rib) * -0.5);
+  min-height: var(--rib);
+  padding: 0 4%;
+  color: white;
+}
+.ribbon::before,
+.ribbon::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 50vw;
+  height: 1px;
+  background: var(--gold);
+  pointer-events: none;
+}
+.ribbon::before {
+  right: 95%;
+}
+.ribbon::after {
+  left: 95%;
+}
+.ribbon a {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  min-width: 15%;
+  font-size: 0.9rem;
+  line-height: 1.15;
+}
+.ribbon a span:first-child {
+  font-size: clamp(1rem, 1.25vw, 1.25rem);
+  letter-spacing: 0.04em;
+}
+.ribbon a:hover,
+.ribbon a[aria-current] {
+  color: #ffdf80;
+}
+.ribbon a[aria-current]::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  position: absolute;
+  bottom: 10%;
+  border-radius: 50%;
+  background: #ffdb66;
+}
+.campus-head :focus-visible,
+.ribbon a:focus-visible,
+.crumb a:focus-visible {
+  outline: 2px solid #fff1b9;
+  outline-offset: 2px;
+}
+.workspace,
+.workspace:has(.inventory) {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  padding-block: 34px 66px;
+}
+.workspace:before {
+  content: "";
+  position: absolute;
+  inset: calc(-0.5 * var(--rib)) auto auto 0;
+  width: min(760px, 100vw);
+  height: 305px;
+  pointer-events: none;
+  z-index: -1;
+  background: url(/nuist/ny-bgt.png) left top/100% auto no-repeat;
+}
+.workspace:has(.inventory) {
+  padding-top: 0;
+}
+.inventory {
+  padding: 0;
+  border: 0;
+}
+.portal-heading {
+  display: flex;
+  justify-content: center;
+  margin: clamp(26px, 2.3vw, 48px) 0;
+}
+.portal-heading h2 {
+  position: relative;
+  padding: 7px 10px 10px;
+  display: grid;
+  justify-items: start;
+  letter-spacing: 0;
+  line-height: 1.2;
+  font-weight: 400;
+}
+.portal-heading h2:before,
+.portal-heading h2:after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+}
+.portal-heading h2:before {
+  inset: 0 0 0 -19px;
+  background: url(/nuist/tit-bg1.png) left center / auto 100% no-repeat;
+}
+.portal-heading h2:after {
+  right: -5px;
+  bottom: 0;
+  width: 54px;
+  height: 22px;
+  background: url(/nuist/tit-bg2.png) right bottom/contain no-repeat;
+}
+.portal-heading h2 span:first-child {
+  font-size: clamp(1.75rem, 2.45vw, 2.75rem);
+  color: #333;
+  letter-spacing: 0.05em;
+}
+.portal-heading h2 span + span {
+  font-family: "Century Gothic", Arial, sans-serif;
+  color: #906911;
+  font-size: clamp(1rem, 1.22vw, 1.375rem);
+  letter-spacing: 0.018em;
+  text-transform: uppercase;
+}
+.catalog-head {
+  margin-bottom: 22px;
+  gap: 14px;
+}
+.search-box {
+  flex: 1;
+  max-width: 600px;
+  min-width: 270px;
+  border-radius: 2px;
+  padding: 0 0 0 16px;
+  margin: 0;
+  border: 1px solid #c5d8e0;
+  background: white;
+  gap: 6px;
+}
+.search-box input {
+  font-size: 1rem;
+  margin: 0;
+  box-shadow: none;
+  min-height: 40px;
+}
+.search-box button {
+  width: auto;
+  padding: 0 19px;
+  min-height: 44px;
+  margin: -1px;
+  background: var(--accent);
+  border-radius: 0 2px 2px 0;
+  font-size: 1rem;
+}
+.search-box button:hover,
+.primary:hover {
+  background: #075781;
+}
+.item-total {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-left: auto;
+}
+.inventory .filter,
+.inventory .reveal,
+.inventory .view-toggle,
+.inventory .view-toggle button,
+.chips button {
+  border-radius: 2px;
+  border-color: #ccdae0;
+  box-shadow: none;
+  background: white;
+  min-height: 42px;
+  font-weight: 400;
+}
+.inventory .view-toggle {
+  padding: 0;
+  gap: 0;
+}
+.inventory .view-toggle button {
+  border: 0;
+  background: white;
+}
+.view-toggle button[aria-pressed="true"],
+.inventory .reveal[aria-expanded="true"] {
+  background: var(--accent);
+  color: white;
+}
+.item-grid:not(.item-list) .item-card {
+  background: white;
+  border-bottom: 2px solid transparent;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.item-grid:not(.item-list) .item-card:hover {
+  border-bottom-color: #1877a3;
+  box-shadow: 0 6px 18px #18466015;
+}
+.item-grid:not(.item-list) .photo {
+  border-radius: 0;
+  aspect-ratio: 1.47;
+}
+.item-grid:not(.item-list) .card-content {
+  padding: 16px 16px 18px;
+}
+.item-grid:not(.item-list) h3 {
+  margin: 0 0 8px;
+  letter-spacing: 0;
+  font-weight: 500;
+  color: #243641;
+}
+.item-grid:not(.item-list) a:hover h3 {
+  color: var(--accent);
+}
+.item-list {
+  background: #fff;
+  padding-inline: 16px;
+}
+.item-list .item-card,
+.item-card,
+.photo,
+.paper,
+.staff-group,
+.staff-group .photo,
+.record-name .photo,
+.claim-panel,
+.confirm-dialog,
+.record,
+.detail-photo,
+.callout,
+.status,
+.upload-row {
+  border-radius: 2px;
+}
+.primary {
+  border-color: transparent;
+  background: var(--accent);
+}
+.tabs .active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.staff-item-header,
+.claim-panel,
+.demo-switch,
+.record,
+.guide section,
+.item-list .item-card:hover {
+  background: #f8fbfd;
+}
+.staff-row,
+.auth-form,
+.detail,
+.claim-panel,
+.paper,
+.staff-group,
+.record {
+  background: white;
+}
+.record,
+.staff-group,
+.paper {
+  border-color: var(--line);
+  box-shadow: none;
+}
+h1,
+h2,
+h3,
+.page-title h1,
+.auth-inner h1 {
+  letter-spacing: 0;
+  font-weight: 500;
+}
+.page-title .eyebrow,
+.eyebrow {
+  color: var(--accent);
+}
+.page-title h1,
+.auth-inner h1 {
+  font-size: clamp(1.8rem, 2.3vw, 2.5rem);
+  color: #1a425c;
+}
+.guide section {
+  padding: 24px;
+}
+.auth {
+  display: block;
+  margin: auto;
+  max-width: 540px;
+  min-height: 0;
+}
+.auth-inner {
+  max-width: none;
+  width: auto;
+  margin: auto;
+  padding: clamp(21px, 3vw, 42px);
+  border-top: 3px solid var(--accent);
+}
+.campus-footer {
+  display: block;
+  background: #126b96 url(/nuist/foot-bg.jpg) center bottom/cover no-repeat;
+  padding: 44px 0;
+  color: white;
+  border: 0;
+}
+.campus-footer .wrap {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+.campus-footer img {
+  max-width: 100%;
+  height: auto;
+}
+.campus-footer .wrap > a:last-child {
+  margin-left: auto;
+}
+.campus-footer a:hover {
+  color: white;
+  text-decoration: underline;
+}
+:where(input, button, select, textarea, a, [tabindex]) {
+  scroll-margin-top: 120px;
+}
+@media (max-width: 1100px) {
+  :root {
+    --gutter: 4vw;
+  }
+  .campus-head {
+    gap: 18px;
+  }
+  .shortcuts {
+    gap: 16px;
+  }
+  .item-total {
+    display: none;
+  }
+  .catalog-head {
+    justify-content: space-between;
+  }
+  .ribbon {
+    padding: 0 3%;
+  }
+  .ribbon a {
+    min-width: 17%;
+  }
+}
+@media (max-width: 850px) {
+  .campus-head,
+  .campus-head.fixed,
+  .campus-head.open {
+    gap: 14px;
+    padding-block: 16px;
+  }
+  .campus-head .mobile-toggle {
+    display: flex;
+    font-size: 1.4rem;
+    width: 36px;
+    min-height: 40px;
+  }
+  .shortcuts {
+    display: none;
+  }
+  .shortcuts.show {
+    display: flex;
+    position: absolute;
+    inset: 100% 0 auto;
+    justify-content: center;
+    flex-wrap: wrap;
+    padding: 13px 16px;
+    gap: 15px;
+    background: #096794;
+    margin: 0;
+  }
+  .quick-links span:nth-child(2) {
+    display: none;
+  }
+  .gateway {
+    height: 318px;
+  }
+  .gateway.inner {
+    height: 257px;
+  }
+  .campus-title > div {
+    font-size: 1.875rem;
+  }
+  .crumb {
+    margin-top: 40px;
+  }
+  .ribbon a {
+    font-size: 0.84rem;
+  }
+  .campus-footer .wrap {
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+  .campus-footer .wrap > a:last-child {
+    margin: 0;
+  }
+}
+@media (max-width: 700px) {
+  :root {
+    --gutter: 4vw;
+    --rib: 70px;
+  }
+  .seal img {
+    width: clamp(140px, 41vw, 216px);
+  }
+  .campus-head,
+  .campus-head.fixed,
+  .campus-head.open {
+    gap: 7px;
+    padding-left: 4vw;
+  }
+  .campus-head .magnifier {
+    width: 39px;
+    height: 37px;
+  }
+  .campus-head .mobile-toggle {
+    width: 29px;
+  }
+  .quick-links {
+    font-size: 0.875rem;
+  }
+  .quick-links > * + * {
+    margin: 0;
+    padding: 0;
+    border: none;
+  }
+  .quick-links button {
+    padding-left: 0;
+    border: 0;
+  }
+  .quick-links span:first-child {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: var(--gutter);
+    font-size: 0.8rem;
+  }
+  .fixed .quick-links span:first-child,
+  .open .quick-links span:first-child {
+    display: none;
+  }
+  .gateway,
+  .gateway.inner {
+    height: 284px;
+  }
+  .campus-title {
+    bottom: 49px;
+  }
+  .campus-title > div {
+    font-size: 1.7rem;
+  }
+  .crumb,
+  .inner .crumb {
+    margin-top: 19px;
+    font-size: 0.875rem;
+  }
+  .ribbon {
+    padding: 0 2px;
+    border-radius: 8px;
+    background-size: auto 100%;
+    box-shadow: inset 0 0 0 1px #d7a92e;
+  }
+  .ribbon a {
+    min-width: 0;
+    flex: 1;
+    text-align: center;
+    gap: 5px;
+    font-size: 0.75rem;
+    padding-inline: 2px;
+  }
+  .ribbon a span:first-child {
+    letter-spacing: 0;
+    font-size: 0.9rem;
+  }
+  .ribbon a[aria-current]:after {
+    bottom: 5%;
+  }
+  .ribbon::before {
+    right: 100%;
+  }
+  .ribbon::after {
+    left: 100%;
+  }
+  .portal-heading {
+    margin: 18px 0;
+  }
+  .portal-heading h2 span + span {
+    font-size: 0.88rem;
+  }
+  .catalog-head {
+    gap: 12px;
+  }
+  .catalog-head .toolbar {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .search-box {
+    flex-basis: 100%;
+    min-width: 0;
+    padding-left: 10px;
+    max-width: none;
+  }
+  .search-box button {
+    padding-inline: 12px;
+  }
+  .search-box button span {
+    display: none;
+  }
+  .inventory .filter,
+  .inventory .reveal {
+    padding-inline: 9px;
+  }
+  .item-grid:not(.item-list) .card-content {
+    padding: 11px;
+  }
+  .item-grid:not(.item-list) h3 {
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .item-grid:not(.item-list) .photo {
+    aspect-ratio: 1.16;
+  }
+  .item-card .card-content .photo-caption {
+    font-size: 0.84rem;
+  }
+  .campus-footer .wrap {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .campus-footer {
+    padding-block: 30px;
+  }
+  .workspace {
+    padding-top: 22px;
+  }
+  .guide section {
+    padding: 17px;
+  }
+}
+@media (max-width: 480px) {
+  .ribbon a span + span {
+    max-width: 49px;
+    line-height: 1.13;
+  }
+  .quick-links {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 375px) {
+  .ribbon a span:first-child {
+    font-size: 0.8rem;
+  }
+  .inventory .view-toggle button {
+    width: 28px;
+  }
+  .inventory .filter,
+  .inventory .reveal {
+    padding-inline: 6px;
+  }
+  .inventory .filter {
+    min-width: 0;
+  }
+  .seal img {
+    width: 40vw;
+  }
+}
+.category-modal {
+  width: min(32rem, 94vw);
+  padding: 0;
+  border: 0;
+  max-height: 90dvh;
+  overflow: auto;
+  margin: auto;
+  color: #162e44;
+  box-shadow: 0 12px 55px #00193038;
+}
+.category-modal::backdrop {
+  background: #031e38a6;
+}
+.category-list {
+  padding: 0 1.5rem 1.2rem;
+}
+.category-list p {
+  color: #475f70;
+  line-height: 1.5;
+  margin: 1rem 0;
+}
+.category-list button {
+  padding: 14px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  border-top: 1px solid #dce7ee;
+  background: white;
+  color: #143d5a;
+  width: 100%;
+  font: inherit;
+}
+.category-list button span + span {
+  color: #196497;
+  font-size: 0.9rem;
+}
+.category-list button:is(:hover, :focus-visible) {
+  background: #edf6fc;
+}
+.match-source {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem;
+}
+.match-source label {
+  flex: 1;
+  min-width: 0;
+}
+.match-source select {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+}
+.suggestions {
+  margin: 24px 0;
+}
+.suggestions > p {
+  margin: 0 0 12px;
+  color: #445b6c;
+}
+.suggestion {
+  background: white;
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) auto;
+  gap: 1.25rem;
+  align-items: center;
+  padding: 1rem;
+  border: 1px solid #dbe5ec;
+  margin-bottom: 0.75rem;
+  color: #152f47;
+  overflow-wrap: anywhere;
+}
+.suggestion:hover {
+  border-color: #2273a5;
+  text-decoration: none;
+}
+.suggestion > :first-child {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.suggestion h2 {
+  font-size: 1.25rem;
+  margin: 4px 0;
+}
+.suggestion p {
+  margin: 4px 0;
+}
+.suggestion .match-why,
+.suggestion > span:last-child {
+  color: #00669b;
+  font-size: 0.92rem;
+}
+.match-note {
+  margin-top: 1.2rem;
+  font-size: 0.94rem;
+  color: #496174;
+  line-height: 1.5;
+}
+@media (max-width: 600px) {
+  .match-source {
+    display: grid;
+    grid-template-columns: 100%;
+    gap: 12px;
+  }
+  .suggestion {
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .suggestion > span:last-child {
+    display: none;
+  }
+}
+
+@media (max-width: 540px) {
+  .campus-head .shortcuts.show {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+}
+
+/* Keep the university masthead bilingual and the switch reachable on phones. */
+.campus-head .locale-switch {
+  min-inline-size: 3.3em;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.03em;
+}
+.campus-head :is(a, button):focus-visible {
+  outline: 2px solid white;
+  outline-offset: 4px;
+}
+html:lang(zh)
+  :is(.page-title h1, .eyebrow, .primary, .status, .tabs, .card-content h3) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+html:lang(zh) :is(.page-intro, .record-note, .guide p, .dialog-copy, .callout) {
+  line-height: 1.75;
+}
+@media (max-width: 700px) {
+  .quick-links {
+    gap: 10px;
+  }
+  .campus-head .locale-switch {
+    min-inline-size: 2.25em;
+    min-block-size: 36px;
+  }
+}
+@media (max-width: 440px) {
+  .campus-head .seal img {
+    width: clamp(108px, 35vw, 154px);
+  }
+  .campus-head :is(.mobile-toggle, .magnifier) {
+    width: 32px;
+  }
+  .quick-links {
+    gap: 7px;
+    font-size: 0.82rem;
+  }
+}

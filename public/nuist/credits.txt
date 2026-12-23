@@ -1,0 +1,9 @@
+Campus Lost & Found System • Student project (unofficial)
+Nanjing University of Information Science and Technology maintains the original artwork and campus photograph.
+Reference page: https://www.nuist.edu.cn/xxgk/xxjj.htm
+Original assets: https://www.nuist.edu.cn/images/ followed by the original filename in this directory.
+Design references: https://www.nuist.edu.cn/style/public.css and https://www.nuist.edu.cn/style/ny.css
+
+Campus map and place directory
+Source https://map.nuist.edu.cn/ (NUIST, technical support by You800)
+December 13, 2026 snapshot. Campus image tiles /mapdata/m/2/{x}_{y}.jpg, map units 8 per pixel. Source category lists /japi/get_poi_by_sort_xq?sortcode=... . Duplicate names at identical points collapsed. Latin search aliases, English categories and A/B/C suffixes distinguishing same-name pins on one campus are project aids. Coordinates denote places, not room outlines. This snapshot does not include live tracking or navigation.
