@@ -777,6 +777,14 @@ test("a matching failure keeps the saved listing and its photo", async () => {
   const key = db.prepare("SELECT image_key k FROM found_items WHERE id=?").get(made.body.id).k;
   assert.ok(store.has(key));
 });
+test("hotspots include reports dated today just after midnight in China", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-24T17:00:00Z") });
+  const { api, staff, db } = await setup();
+  const add = db.prepare("INSERT INTO lost_reports(title,details,date,category_id,location_id,owner_id) VALUES('Bag','Blue bag','2026-12-25',1,10022,?)");
+  const u = db.prepare("INSERT INTO users(name,email,password_hash) VALUES('N',?,'x') RETURNING id");
+  for (const n of [1, 2, 3]) add.run(u.get("n" + n + "@x.test").id);
+  assert.equal((await api("spatial-hotspots", staff)).length, 1);
+});
 test("claim changes without a revision are refused", async () => {
   const { api, student, staff } = await setup();
   await api("claims/1/decision", staff, "POST", { decision: "Approved" }, 400);
