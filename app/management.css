@@ -134,14 +134,16 @@
   font-weight: 600;
   padding-inline: 6px;
 }
-.access-dialog .check-row {
+.access-dialog .check-row,
+.confirm-dialog .check-row {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 40px;
   cursor: pointer;
 }
-.access-dialog .check-row input {
+.access-dialog .check-row input,
+.confirm-dialog .check-row input {
   margin: 0;
   width: 18px;
   height: 18px;

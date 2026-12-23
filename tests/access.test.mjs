@@ -259,6 +259,7 @@ test("cross-campus claims, edits and pickups follow desk assignment", async () =
   await api("claims/1", updated, "GET", null, 404);
   await api("claims/" + c.id + "/decision", updated, "POST", {
     decision: "Approved",
+    revision: 1,
   });
   const waiting = await api("claims/" + c.id, await login(api,"rival"));
   assert.equal(waiting.status,"Awaiting intake");
@@ -313,7 +314,7 @@ test("physical intake and storage are private, revision guarded and auditable",a
  const rival=await login(api,"rival");
  const claim=await api("claims",rival,"POST",{item_id:found.id,evidence:"Blue case with initials"},201);
  await api(path,staff,"PATCH",{action:"archive",revision:3,reason:"Unclaimed review"},409);
- await api("claims/"+claim.id,rival,"DELETE");
+ await api("claims/"+claim.id,rival,"DELETE",{revision:1});
  await api(path,staff,"PATCH",{action:"archive",revision:3,reason:"Unclaimed review"});
  assert.equal((await api("found-items/"+found.id)).status,"Archived");
  assert.equal((await api("found-items")).some(r=>r.id===found.id),false);
@@ -336,6 +337,7 @@ test("proof requests, in-person checks and private claim timelines", async () =>
   await api("claims/" + claim.id + "/request", staff, "POST", {
     mode: "additional",
     question: "What are the last two characters on the label?",
+    revision: 1,
   });
   const requested = await api("claims/" + claim.id, student);
   assert.equal(requested.verification_state, "More proof requested");
@@ -343,6 +345,7 @@ test("proof requests, in-person checks and private claim timelines", async () =>
   await api("claims/" + claim.id, rival, "GET", null, 404);
   await api("claims/" + claim.id, student, "PATCH", {
     proof_response: "The label ends in K7.",
+    revision: requested.revision,
   });
   const answered = await api("claims/" + claim.id, student);
   assert.equal(answered.verification_state, "Resubmitted");
@@ -354,6 +357,7 @@ test("proof requests, in-person checks and private claim timelines", async () =>
   await api("claims/" + claim.id + "/request", staff, "POST", {
     mode: "in_person",
     question: "Bring the matching charger to the Main Campus desk.",
+    revision: answered.revision,
   });
   const inPerson = await api("claims/" + claim.id, student);
   assert.equal(inPerson.verification_state, "In-person check");
@@ -368,13 +372,14 @@ test("approving one claim closes competitors and logs each decision", async () =
     { item_id: 24, evidence: "private detail" },
     201,
   );
-  await api("claims/1/decision", staff, "POST", { decision: "Approved" });
-  assert.equal((await api("claims/" + c.id, student)).decision, "Rejected");
+  await api("claims/1/decision", staff, "POST", { decision: "Approved", revision: 1 });
+  const rejected = await api("claims/" + c.id, student);
+  assert.equal(rejected.decision, "Rejected");
   await api(
     "claims/" + c.id + "/decision",
     staff,
     "POST",
-    { decision: "Approved" },
+    { decision: "Approved", revision: rejected.revision },
     409,
   );
   const events = (await api("admin/audit", admin)).events;
@@ -389,7 +394,7 @@ test("audit failure rolls back changes", async () => {
   db.exec(
     "CREATE TRIGGER stop_audit BEFORE INSERT ON audit_logs BEGIN SELECT RAISE(ABORT,'simulated failure');END",
   );
-  await api("claims/1/decision", admin, "POST", { decision: "Approved" }, 500);
+  await api("claims/1/decision", admin, "POST", { decision: "Approved", revision: 1 }, 500);
   assert.equal((await api("claims/1", admin)).decision, "Pending");
 });
 
@@ -642,7 +647,7 @@ test("a failed claim timeline insert rolls back both creation and evidence edits
   db.exec("DROP TRIGGER stop_timeline");
   const claim=await api("claims",student,"POST",{item_id:24,evidence:"Original proof"},201);
   db.exec("CREATE TRIGGER stop_timeline BEFORE INSERT ON claim_events BEGIN SELECT RAISE(ABORT,'simulated timeline failure'); END");
-  await api("claims/"+claim.id,student,"PATCH",{evidence:"Changed proof"},500);
+  await api("claims/"+claim.id,student,"PATCH",{evidence:"Changed proof",revision:1},500);
   assert.equal((await api("claims/"+claim.id,student)).evidence,"Original proof");
 });
 
@@ -650,7 +655,7 @@ test("expired pickup passes can be renewed only by assigned staff and cannot be 
   const {api, student, staff, admin, db} = await setup();
   const c = await api("claims",student,"POST",{item_id:24,evidence:"Distinctive tag inside"},201);
   const path = "claims/"+c.id;
-  await api(path+"/decision",staff,"POST",{decision:"Approved"});
+  await api(path+"/decision",staff,"POST",{decision:"Approved",revision:1});
   const deskReady = async () => (await api("admin/staff",admin)).desks.find(d=>d.id===1).ready;
   assert.equal(await deskReady(),0);
   await api(path+"/renew-pass",staff,"POST",{},409);
@@ -735,4 +740,67 @@ test("failed audit leaves both the report and its original locations intact", as
   const row=await api(path,student);
   assert.equal(row.title,item.title);
   assert.deepEqual(row.alternatives.map(p=>p.location_id),[2]);
+});
+
+const photo = "data:image/jpeg;base64," + Buffer.from([255,216,255,...Array(80).fill(1),255,217]).toString("base64");
+test("signing out ends only the current session", async () => {
+  const { api, student } = await setup();
+  const other = await login(api, "student");
+  await api("auth/logout", student, "POST");
+  await api("claims", student, "GET", null, 401);
+  await api("claims", other);
+});
+test("an open in-person check blocks approval until staff confirm it", async () => {
+  const { api, student, staff } = await setup();
+  const { id } = await api("claims", student, "POST", { item_id: 24, evidence: "Tag inside" }, 201);
+  const path = "claims/" + id;
+  const rev = async () => (await api(path, staff)).revision;
+  await api(path + "/request", staff, "POST", { mode: "in_person", question: "Bring your ID", revision: await rev() });
+  await api(path + "/decision", staff, "POST", { decision: "Approved", revision: await rev() }, 409);
+  await api(path + "/decision", staff, "POST", { decision: "Approved", revision: await rev(), in_person_confirmed: true });
+});
+test("a matching failure keeps the saved listing and its photo", async () => {
+  const { d1, db } = memory(); migrate(db, migrations);
+  const store = new Map();
+  const bucket = { put: async (k, v) => void store.set(k, v), delete: async (k) => void store.delete(k), get: async (k) => store.has(k) ? { body: store.get(k) } : null };
+  const call = async (path, token, method = "GET", data) => {
+    const r = await handleDesk(new Request("http://localhost/api/" + path, { method, headers: token ? { Authorization: "Bearer " + token } : {}, body: data ? JSON.stringify(data) : undefined }), d1, bucket, true);
+    return { status: r.status, body: await r.json() };
+  };
+  await call("lookups");
+  const { token } = (await call("auth/login", null, "POST", { email: "student@demo.test", password: "Campus2026!" })).body;
+  await call("lost-reports", token, "POST", { title: "Black headphone case", details: "Lost case", date: new Date(Date.now() + 28800000 - 86400000).toISOString().slice(0, 10), category_id: db.prepare("SELECT category_id c FROM found_items WHERE id=24").get().c, location_id: 1 });
+  const rival = (await call("auth/login", null, "POST", { email: "rival@demo.test", password: "Campus2026!" })).body.token;
+  db.exec("CREATE TRIGGER t BEFORE INSERT ON match_notifications BEGIN SELECT RAISE(ABORT,'x'); END");
+  const made = await call("found-items", rival, "POST", { title: "Black headphone case", details: "Zipped case", date: new Date(Date.now() + 28800000).toISOString().slice(0, 10), category_id: db.prepare("SELECT category_id c FROM found_items WHERE id=24").get().c, location_id: 1, image: photo });
+  assert.equal(made.status, 201);
+  const key = db.prepare("SELECT image_key k FROM found_items WHERE id=?").get(made.body.id).k;
+  assert.ok(store.has(key));
+});
+test("hotspots include reports dated today just after midnight in China", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-24T17:00:00Z") });
+  const { api, staff, db } = await setup();
+  const add = db.prepare("INSERT INTO lost_reports(title,details,date,category_id,location_id,owner_id) VALUES('Bag','Blue bag','2026-12-25',1,10022,?)");
+  const u = db.prepare("INSERT INTO users(name,email,password_hash) VALUES('N',?,'x') RETURNING id");
+  for (const n of [1, 2, 3]) add.run(u.get("n" + n + "@x.test").id);
+  assert.equal((await api("spatial-hotspots", staff)).length, 1);
+});
+test("a collected item is linked to the matching lost report", async () => {
+  const { api, student, staff, db } = await setup();
+  const f = db.prepare("SELECT date,category_id FROM found_items WHERE id=24").get();
+  const r = await api("lost-reports", student, "POST", { title: "Headphone case", details: "Black case", date: f.date, category_id: f.category_id, location_id: 1 }, 201);
+  const { id } = await api("claims", student, "POST", { item_id: 24, evidence: "Tag inside" }, 201);
+  assert.equal((await api("lost-reports/" + r.id, student)).returned_item, null);
+  await api("claims/" + id + "/decision", staff, "POST", { decision: "Approved", revision: 1 });
+  await api("operations/24", staff, "PATCH", { action: "intake", revision: 1, storage_slot: "T1" });
+  const code = (await api("claims/" + id, student)).pickup_code;
+  await api("claims/" + id + "/pickup", staff, "POST", { pickup_code: code });
+  assert.equal((await api("lost-reports/" + r.id, student)).returned_item, 24);
+});
+test("claim changes without a revision are refused", async () => {
+  const { api, student, staff } = await setup();
+  await api("claims/1/decision", staff, "POST", { decision: "Approved" }, 400);
+  const { id } = await api("claims", student, "POST", { item_id: 24, evidence: "Tag inside" }, 201);
+  await api("claims/" + id, student, "PATCH", { evidence: "Other tag" }, 400);
+  await api("claims/" + id, student, "DELETE", {}, 400);
 });

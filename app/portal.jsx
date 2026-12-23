@@ -8,6 +8,11 @@ import { useData } from "./client.js";
 function NotificationLink({ token }) {
   const { t } = useLocale();
   const inbox = useData("notifications", token);
+  const { reload } = inbox;
+  useEffect(() => {
+    window.addEventListener("matches-changed", reload);
+    return () => window.removeEventListener("matches-changed", reload);
+  }, [reload]);
   const unread = inbox.data?.unread || 0;
   return (
     <a

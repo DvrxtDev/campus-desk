@@ -33,6 +33,14 @@ function fields(record) {
   ];
 }
 
+async function refreshMatches(db, target) {
+  try {
+    await syncMatches(db, target);
+  } catch (error) {
+    console.error("Match refresh failed: " + error.message);
+  }
+}
+
 export async function items(db, user, lost, method, key, params, body, bucket) {
   if (lost) check(user.role === "student", 403, "Student access only.");
   const table = lost ? "lost_reports" : "found_items";
@@ -72,7 +80,7 @@ export async function items(db, user, lost, method, key, params, body, bucket) {
       );
     }
     const status = lost
-      ? "CASE WHEN i.recovered_at IS NULL THEN 'Missing' ELSE 'Recovered' END AS status"
+      ? "CASE WHEN i.recovered_at IS NULL THEN 'Missing' ELSE 'Recovered' END AS status,(SELECT n.item_id FROM match_notifications n JOIN claims c ON c.item_id=n.item_id AND c.claimant_id=i.owner_id JOIN pickups p ON p.claim_id=c.id WHERE n.report_id=i.id ORDER BY p.collected_at DESC LIMIT 1) AS returned_item"
       : state +
         `,i.photo,${deskOf()} AS desk_id,(SELECT name FROM collection_desks WHERE id=${deskOf()}) AS desk_name,i.intake_at, (i.intake_at IS NOT NULL OR i.archived_at IS NOT NULL OR EXISTS(SELECT 1 FROM claims locked WHERE locked.item_id=i.id)) AS locked`;
     if (!lost && !key && params.get("mine") !== "1") where.push("i.archived_at IS NULL");
@@ -135,7 +143,7 @@ export async function items(db, user, lost, method, key, params, body, bucket) {
       403,
       "That location belongs to another desk.",
     );
-    return saveImage(bucket, body.image, null, async (image) => {
+    const created = await saveImage(bucket, body.image, null, async (image) => {
       const result = await recorded(
         db,
         db
@@ -148,12 +156,13 @@ export async function items(db, user, lost, method, key, params, body, bucket) {
         ...createLocations(db, alternatives),
       );
       check(result, 403, "That desk is no longer assigned to you.");
-      await syncMatches(
-        db,
-        lost ? { reportId: result.id } : { itemId: result.id },
-      );
       return result;
     });
+    await refreshMatches(
+      db,
+      lost ? { reportId: created.id } : { itemId: created.id },
+    );
+    return created;
   }
   check(key && ["DELETE", "PATCH"].includes(method), 404, "Route not found.");
   const old = await db
@@ -174,7 +183,7 @@ export async function items(db, user, lost, method, key, params, body, bucket) {
   const assigned = employee(user) ? scope(user, deskOf("found_items")) : "1";
   const where = `WHERE id=? AND image_key IS ? ${guard} AND ${assigned} RETURNING id`;
   const image = method === "DELETE" ? null : body.image;
-  return saveImage(bucket, image, old.image_key, async (keyForPhoto) => {
+  const saved = await saveImage(bucket, image, old.image_key, async (keyForPhoto) => {
     let statement;
     let locationWrites = [];
     if (method === "DELETE") {
@@ -235,8 +244,9 @@ export async function items(db, user, lost, method, key, params, body, bucket) {
     ]);
     const result = batch[locationWrites.length].results[0];
     check(result, 409, "This listing changed or has claims and is locked.");
-    if (method !== "DELETE")
-      await syncMatches(db, lost ? { reportId: key } : { itemId: key });
     return result;
   });
+  if (method !== "DELETE")
+    await refreshMatches(db, lost ? { reportId: key } : { itemId: key });
+  return saved;
 }

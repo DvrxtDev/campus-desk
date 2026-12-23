@@ -37,6 +37,13 @@ const ACTIONS = {
     body: {},
     done: "Pickup recorded.",
   },
+  check: {
+    label: "Check code",
+    title: "Check a used pickup code?",
+    path: "pickup",
+    body: {},
+    done: "Pickup recorded.",
+  },
   renew: {
     label: "Renew pickup pass",
     title: "Renew this pickup pass?",
@@ -77,17 +84,23 @@ export function StaffDesk({ token, pickup, params, user }) {
   const [notice, setNotice] = useState("");
   const [verificationNote, setVerificationNote] = useState("");
   const [pickupCode, setPickupCode] = useState("");
+  const [checkedInPerson, setCheckedInPerson] = useState(false);
   const itemId = params.get("item");
   function closeDialog() {
     setSelected(null);
     setVerificationNote("");
     setPickupCode("");
+    setCheckedInPerson(false);
   }
+  const needsInPersonCheck =
+    selected?.mode === "approve" &&
+    selected.claim.verification_state === "In-person check";
   function perform() {
     const { claim, mode } = selected;
     const change = ACTIONS[mode];
+    setNotice("");
     const body =
-      mode === "pickup"
+      change.path === "pickup"
         ? { pickup_code: pickupCode }
         : mode === "request" || mode === "inperson"
           ? {
@@ -95,7 +108,13 @@ export function StaffDesk({ token, pickup, params, user }) {
               question: verificationNote,
               revision: claim.revision,
             }
-          : { ...change.body, revision: claim.revision };
+          : {
+              ...change.body,
+              revision: claim.revision,
+              ...(mode === "approve" && checkedInPerson
+                ? { in_person_confirmed: true }
+                : {}),
+            };
     action.run(async () => {
       try {
         await request(
@@ -346,6 +365,13 @@ export function StaffDesk({ token, pickup, params, user }) {
                                 )}
                               </div>
                             )}
+                            {pickup && claim.collected_at && (
+                              <div className="buttons staff-buttons">
+                                <button onClick={() => setSelected({ claim, mode: "check" })}>
+                                  {t("Check code")}
+                                </button>
+                              </div>
+                            )}
                           </section>
                         ))}
                         </div>
@@ -367,7 +393,9 @@ export function StaffDesk({ token, pickup, params, user }) {
           disabled={
             (["request", "inperson"].includes(selected.mode) &&
               verificationNote.trim().length < 3) ||
-            (selected.mode === "pickup" && pickupCode.trim().length < 6)
+            (["pickup", "check"].includes(selected.mode) &&
+              pickupCode.trim().length < 6) ||
+            (needsInPersonCheck && !checkedInPerson)
           }
           onClose={closeDialog}
           onConfirm={perform}
@@ -393,7 +421,7 @@ export function StaffDesk({ token, pickup, params, user }) {
               />
             </label>
           )}
-          {selected.mode === "pickup" && (
+          {["pickup", "check"].includes(selected.mode) && (
             <label>
               {t("Scan or enter pickup code")}
               <input
@@ -406,6 +434,16 @@ export function StaffDesk({ token, pickup, params, user }) {
               />
             </label>
           )}
+          {needsInPersonCheck && (
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={checkedInPerson}
+                onChange={(event) => setCheckedInPerson(event.target.checked)}
+              />
+              {t("I completed the in-person check with this student.")}
+            </label>
+          )}
           {["approve", "request", "inperson"].includes(selected.mode) && (
             <CategoryGuide category={selected.claim.category} compact />
           )}
@@ -414,6 +452,8 @@ export function StaffDesk({ token, pickup, params, user }) {
               ? t(
                   "Approval rejects competing claims. Pickup becomes available after physical intake.",
                 )
+              : selected.mode === "check"
+                ? t("This item was already returned. The server should refuse the code, and the receipt stays unchanged.")
               : selected.mode === "pickup"
                 ? t(
                     "The pass works once and is rejected after use or expiry. Verify the student ID before handover.",

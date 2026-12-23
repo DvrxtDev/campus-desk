@@ -49,7 +49,7 @@ export async function claims(db, user, method, key, action, body) {
       check(pass.results.length,409,"Only an expired or missing pass for an uncollected item can be renewed.");
       return pass.results[0];
     }
-    const revision = body.revision === undefined ? target.revision : id(body.revision);
+    const revision = id(body.revision);
     check(revision === target.revision, 409, conflict);
     if (action === "request") {
       const mode = body.mode;
@@ -68,6 +68,13 @@ export async function claims(db, user, method, key, action, body) {
     check(action === "decision", 404, "Route not found.");
     const { decision } = body;
     check(["Approved", "Rejected"].includes(decision), 400, "Invalid decision.");
+    check(
+      decision !== "Approved" ||
+        target.verification_state !== "In-person check" ||
+        body.in_person_confirmed === true,
+      409,
+      "Complete the in-person check before approving.",
+    );
     const decided = now();
     const changes = [
       db.prepare(`UPDATE claims SET decision=?,reviewer_id=?,decided_at=?,verification_state=?,revision=revision+1 WHERE id=? AND revision=? AND decision='Pending' AND ${claimScope(user)} RETURNING id,decision`).bind(decision, user.id, decided, decision === "Approved" ? "Verified" : "Rejected", key, revision),
@@ -125,7 +132,7 @@ export async function claims(db, user, method, key, action, body) {
   const old = await db.prepare("SELECT claimant_id,verification_state,revision FROM claims WHERE id=?").bind(key).first();
   check(old, 404, "Record not found.");
   check(old.claimant_id === user.id, 403, "Private claim.");
-  const revision = body.revision === undefined ? old.revision : id(body.revision);
+  const revision = id(body.revision);
   check(revision === old.revision, 409, conflict);
   const guard = " WHERE id=? AND claimant_id=? AND revision=? AND decision='Pending' RETURNING id";
   let statement;

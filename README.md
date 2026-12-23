@@ -2,6 +2,19 @@
 
 An unofficial Software Project Training course project. A bilingual campus property desk connects lost reports, found inventory, private ownership verification and a recorded handover. Demo accounts and sample records are fictional. Do not use real student credentials or sensitive identifiers.
 
+## Team and module focus
+
+The four members are equal full-stack developers.
+
+| Member | Module focus |
+|---|---|
+| Doha Boustial | Pickup & Inventory: pickup tracking, QR verification and physical inventory |
+| Ilyas Hamdouni | Lost & Found Reporting: report submission, item listings, search and filtering |
+| Hamza Amri | Claim Verification: claim submission, ownership evidence and verification |
+| Aya Dihem | Administration & Analytics: staff workflows, dashboard, audit history and analytics |
+
+The team shares coordination, the final version and the submission. Each member is responsible for the interface, service logic, database interactions, tests, documentation and commits of their module. These are assignments, not a record of completed work. See [Modules and responsibilities](docs/MODULES.md) for the files, endpoints, tables and tests.
+
 ## Run locally (macOS / Windows / Linux)
 
 Use Node.js 22.13+ (Node 24 recommended for the SQLite integration tests).
@@ -20,10 +33,10 @@ For a production build, use `npm run build`. The published site uses Cloudflare 
 ## Demonstrate the application
 
 1. Open the catalog, search for a building by its English/Chinese name, or choose it on the campus map.
-2. Select **Sign in → Try student**. Report a lost item, inspect a match and submit private proof for a found item.
+2. Select **Sign in → Try student**. Report a lost item with the date shown on the found listing or an earlier date, inspect a match and submit private proof for a found item.
 3. Sign out and select **Try desk staff**. Compare claims, request more proof if needed, then decide. Confirm physical arrival under **Physical inventory** with a storage slot.
 4. Sign in as the student and view **My claims**. An approved, physically received item has a single-use pickup pass.
-5. Sign in as the desk staff and record pickup using the pass code. Review pickup history. A reused code must be rejected.
+5. Sign in as the desk staff and record pickup using the pass code. Under **Collected**, choose **Check code** and enter the same code. It must be rejected.
 6. For administrator functions, select **Try administrator**. Review desks, staff assignment and audit history.
 
 Use a fresh local database for repeatable rehearsals. Shared hosted records persist, so use a new fictional item for each run. A staff member cannot see another desk's private queue.
@@ -43,6 +56,7 @@ Passwords from previous versions are converted to bcrypt after a successful logi
 
 - [Technical specification and API](docs/TECHNICAL.md)
 - [Validation and demo checklist](docs/VALIDATION.md)
+- [Modules and responsibilities](docs/MODULES.md)
 - [Original roadmap](ROADMAP.md) — planning history, not proof of implementation.
 
 ## Scope boundary
@@ -59,7 +73,7 @@ Stop local writes and back up an existing database before upgrading. Run `npm ru
 
 ## Course submission notes
 
-Source revision 3f7a8aff6639be81d6aabfe9a5ddc528712bddcc. The React frontend is in app/ and the REST backend is in worker/.
+Imported source revision 3f7a8aff6639be81d6aabfe9a5ddc528712bddcc. Later changes are in this repository's history. The React frontend is in app/ and the REST backend is in worker/.
 
 Fictional local demo administrator: desk@demo.test / Campus2026!
 Demo student: student@demo.test / Campus2026!
