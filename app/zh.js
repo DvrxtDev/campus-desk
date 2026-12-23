@@ -713,4 +713,5 @@ export default {
   "This item has active claims or its status changed.":"该物品存在正在处理的申请或状态已变更。",
   "I completed the in-person check with this student.":"我已与该学生完成现场核验。",
   "Complete the in-person check before approving.":"请先完成现场核验，再批准申请。",
+  "was returned to you. Mark this report as recovered if it was the missing item.":"已归还给您。如果这就是您遗失的物品，请将此登记标记为已找回。",
 };

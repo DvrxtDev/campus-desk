@@ -628,6 +628,14 @@ function Activity({ params, token, places }) {
                       </div>
                     </form>
                   )}
+                  {tab === "lost" && record.status === "Missing" && record.returned_item && (
+                    <p className="record-note">
+                      <a href={"#/item/" + record.returned_item}>
+                        {ref(record.returned_item)}
+                      </a>{" "}
+                      {t("was returned to you. Mark this report as recovered if it was the missing item.")}
+                    </p>
+                  )}
                   <div className="buttons">
                     {isClaim && (
                       <a href={"#/item/" + record.item_id} className="button">

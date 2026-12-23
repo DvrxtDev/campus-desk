@@ -80,7 +80,7 @@ export async function items(db, user, lost, method, key, params, body, bucket) {
       );
     }
     const status = lost
-      ? "CASE WHEN i.recovered_at IS NULL THEN 'Missing' ELSE 'Recovered' END AS status"
+      ? "CASE WHEN i.recovered_at IS NULL THEN 'Missing' ELSE 'Recovered' END AS status,(SELECT n.item_id FROM match_notifications n JOIN claims c ON c.item_id=n.item_id AND c.claimant_id=i.owner_id JOIN pickups p ON p.claim_id=c.id WHERE n.report_id=i.id ORDER BY p.collected_at DESC LIMIT 1) AS returned_item"
       : state +
         `,i.photo,${deskOf()} AS desk_id,(SELECT name FROM collection_desks WHERE id=${deskOf()}) AS desk_name,i.intake_at, (i.intake_at IS NOT NULL OR i.archived_at IS NOT NULL OR EXISTS(SELECT 1 FROM claims locked WHERE locked.item_id=i.id)) AS locked`;
     if (!lost && !key && params.get("mine") !== "1") where.push("i.archived_at IS NULL");

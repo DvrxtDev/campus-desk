@@ -785,6 +785,18 @@ test("hotspots include reports dated today just after midnight in China", async 
   for (const n of [1, 2, 3]) add.run(u.get("n" + n + "@x.test").id);
   assert.equal((await api("spatial-hotspots", staff)).length, 1);
 });
+test("a collected item is linked to the matching lost report", async () => {
+  const { api, student, staff, db } = await setup();
+  const f = db.prepare("SELECT date,category_id FROM found_items WHERE id=24").get();
+  const r = await api("lost-reports", student, "POST", { title: "Headphone case", details: "Black case", date: f.date, category_id: f.category_id, location_id: 1 }, 201);
+  const { id } = await api("claims", student, "POST", { item_id: 24, evidence: "Tag inside" }, 201);
+  assert.equal((await api("lost-reports/" + r.id, student)).returned_item, null);
+  await api("claims/" + id + "/decision", staff, "POST", { decision: "Approved", revision: 1 });
+  await api("operations/24", staff, "PATCH", { action: "intake", revision: 1, storage_slot: "T1" });
+  const code = (await api("claims/" + id, student)).pickup_code;
+  await api("claims/" + id + "/pickup", staff, "POST", { pickup_code: code });
+  assert.equal((await api("lost-reports/" + r.id, student)).returned_item, 24);
+});
 test("claim changes without a revision are refused", async () => {
   const { api, student, staff } = await setup();
   await api("claims/1/decision", staff, "POST", { decision: "Approved" }, 400);
