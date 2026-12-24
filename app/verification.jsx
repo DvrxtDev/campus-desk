@@ -4,6 +4,7 @@ import React from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { time } from "./client.js";
 import { useLocale } from "./locale.jsx";
+import { auditDetail } from "./translate.js";
 import { Icon } from "./ui.jsx";
 
 const guidance = {
@@ -48,7 +49,7 @@ export function ClaimTimeline({ claim }) {
               <time dateTime={entry.created_at}>
                 {time(entry.created_at, language)}
               </time>
-              {entry.detail && <p>{entry.detail}</p>}
+              {entry.detail && <p>{entry.event === "Claim rejected" ? auditDetail(entry.detail, t) : entry.detail}</p>}
             </div>
           </li>
         ))}

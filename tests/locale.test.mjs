@@ -16,6 +16,8 @@ test("validation messages and desk events retain their values", () => {
     chinese("Title") + "的长度须为 3 至 80 个字符。",
   );
   assert.equal(auditDetail("Approved claim #412", chinese), "已通过申请 #412");
+  assert.equal(auditDetail("Competing approved claim #7", chinese), "已批准的其他申请 #7");
+  assert.equal(auditDetail("A-03 · Staff #4", chinese), "A-03 · " + chinese("Staff") + " #4");
   assert.equal(
     auditDetail("Main campus · Jinniuhu", chinese),
     "校本部 · 金牛湖校区",

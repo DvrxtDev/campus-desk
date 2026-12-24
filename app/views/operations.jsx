@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useLocale } from "../locale.jsx";
+import { auditDetail } from "../translate.js";
 import { request, useData, ref, time } from "../client.js";
 import { Photo, Status, PageTitle, Load, ErrorText, useAction, Empty } from "../ui.jsx";
 
@@ -13,6 +14,11 @@ export function Operations({ token, params }) {
   const [desk,setDesk] = useState("");
   const [filter,setFilter] = useState("");
   const [notice,setNotice] = useState("");
+  const [shown,setShown] = useState(selected);
+  if (shown !== selected) {
+    setShown(selected);
+    setNotice("");
+  }
   return <>
     <PageTitle tag={t("Staff workspace")} title={t("Physical inventory")} action={<button onClick={data.reload}>{t("Refresh")}</button>}>
       {t("Confirm intake, track storage and manage unclaimed property.")}
@@ -77,6 +83,6 @@ function InventoryDetail({item,staff,history,token,done}) {
       {item.status==="Archived"&&<div className="ops-form"><h3>{t("Archive reason")}</h3><p>{item.archive_reason}</p><button disabled={action.busy} onClick={()=>submit("restore")}>{t("Restore listing")}</button></div>}
     </article>
     <aside className="paper ops-history"><h2>{t("Custody history")}</h2><p className="record-note">{t("Recorded events are tied to the acting staff account.")}</p>
-    {history.length?<ol>{history.map(e=><li key={e.id}><strong>{t(e.event)}</strong><small>{e.actor} · {time(e.created_at,language)}</small>{e.detail&&<p>{e.detail}</p>}</li>)}</ol>:<p className="record-note">{t("No custody events yet.")}</p>}</aside>
+    {history.length?<ol>{history.map(e=><li key={e.id}><strong>{t(e.event)}</strong><small>{e.actor} · {time(e.created_at,language)}</small>{e.detail&&<p>{auditDetail(e.detail,t)}</p>}</li>)}</ol>:<p className="record-note">{t("No custody events yet.")}</p>}</aside>
   </div>;
 }

@@ -14,9 +14,9 @@ Fresh D1 setup: all twelve SQL migrations applied successfully in a disposable l
 
 | File and line | Rule | Cause | Possible effect | Suggested fix |
 |---|---|---|---|---|
-| `app/client.js:32` | set-state-in-effect | Loading is set after the path changes | One render can still hold the previous page's records | Store the path with the result and derive loading from it |
+| `app/client.js:36` | set-state-in-effect | Loading is set after the path changes | One render can still hold the previous page's records | Store the path with the result and derive loading from it |
 | `app/desk.jsx:425` | set-state-in-effect | The open edit form is cleared after a tab change | One extra render | Clear it when the tab is selected |
-| `app/desk.jsx:1017` | set-state-in-effect | The saved session is read after the first render | The signed-out page can show briefly on reload | Read it with `useSyncExternalStore` |
+| `app/desk.jsx:1022` | set-state-in-effect | The saved session is read after the first render | The signed-out page can show briefly on reload | Read it with `useSyncExternalStore` |
 | `app/locale.jsx:12` | set-state-in-effect | The saved language is read after the first render | English can show briefly before Chinese | Read it with `useSyncExternalStore` |
 | `app/places.jsx:588` | refs | The zoom function is stored in a ref while rendering | Could be out of date in concurrent rendering | Store it in an effect (tried in a separate copy, error cleared) |
 | `app/portal.jsx:59` | set-state-in-effect | Menus close after the address changes | One extra render | Close them in the navigation handler |
@@ -26,7 +26,7 @@ Fresh D1 setup: all twelve SQL migrations applied successfully in a disposable l
 | `app/views/spatial.jsx:47` | set-state-in-effect | Recent places are read after the first render | One extra render | Read them in the initial state and reset with a `key` |
 | `app/views/staff.jsx:78` | immutability | The page address is assigned inside the component | None seen | Move the assignment to a helper (tried in a separate copy, error cleared) |
 
-Fix these in a separate change. `client.js`, `locale.jsx` and `desk.jsx:1017` affect every page, so change them one at a time and check both languages.
+Fix these in a separate change. `client.js`, `locale.jsx` and `desk.jsx:1022` affect every page, so change them one at a time and check both languages.
 
 ## Demo acceptance checklist (to execute before defense)
 

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
+const unreachable = "Could not reach the server. Check that the app is running.";
+
 export async function request(path, token, method = "GET", body, signal) {
   const response = await fetch("/api/" + path, {
     method,
@@ -9,10 +11,12 @@ export async function request(path, token, method = "GET", body, signal) {
     },
     body: JSON.stringify(body),
     signal,
+  }).catch((error) => {
+    throw error.name === "AbortError" ? error : new Error(unreachable);
   });
-  const data = await response.json();
-  if (!response.ok) {
-    const error = new Error(data.error || "The request failed. Try again.");
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    const error = new Error(data?.error || "The request failed. Try again.");
     error.status = response.status;
     error.data = data;
     if (error.status === 401 && token)
@@ -38,10 +42,7 @@ export function useData(path, token) {
         if (!controller.signal.aborted)
           setState({
             status: error.status,
-            error:
-              error.message === "Failed to fetch"
-                ? "Could not reach the server. Check that the app is running."
-                : error.message,
+            error: error.message,
           });
       });
     return () => controller.abort();
