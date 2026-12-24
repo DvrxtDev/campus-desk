@@ -222,6 +222,112 @@ test("staff creation, concurrent edits, suspension, session revocation and react
   assert.equal(events[2].target_id, id);
   assert(!JSON.stringify(events).includes(input.password));
 });
+test("admin desk totals count claims by assigned or legacy desk and exclude completed pickups", async () => {
+  const { api, admin, staff, student, db } = await setup();
+  const rival = db.prepare("SELECT id FROM users WHERE email='rival@demo.test'").get().id;
+  const satellite = (await api("lookups")).locations.find(p => p.campus === 1).id;
+  // Isolate the counters from the demo's seeded claim. All rows are in memory.
+  db.exec("DELETE FROM claims");
+  const empty = await api("admin/staff", admin);
+  assert.deepEqual(empty.desks.map(({ id, pending, ready }) => ({ id, pending, ready })), [
+    { id: 1, pending: 0, ready: 0 },
+    { id: 2, pending: 0, ready: 0 },
+  ]);
+
+  const setItem = db.prepare("UPDATE found_items SET location_id=?,desk_id=?,intake_at=? WHERE id=?");
+  const received = "2026-11-10T09:00:00Z";
+  setItem.run(1, null, null, 18); // legacy main-campus item
+  setItem.run(satellite, null, null, 19); // legacy satellite item
+  setItem.run(1, 2, received, 20); // explicit desk overrides finding location
+  setItem.run(satellite, 1, received, 21);
+  setItem.run(1, 1, null, 22); // approved, awaiting intake
+  setItem.run(satellite, 2, received, 23); // collected
+  setItem.run(satellite, 2, received, 24); // rejected
+
+  const claim = db.prepare(
+    "INSERT INTO claims(item_id,claimant_id,evidence,decision,reviewer_id,decided_at) VALUES(?,?,'Fixture evidence',?,?,?) RETURNING id",
+  );
+  const add = (item, owner, decision = "Pending") => claim.get(
+    item, owner, decision, decision === "Pending" ? null : admin.user.id,
+    decision === "Pending" ? null : received,
+  ).id;
+  add(18, student.user.id);
+  add(18, rival); // two pending claims on one item, not two items
+  add(19, student.user.id);
+  add(20, student.user.id, "Approved");
+  add(21, student.user.id, "Approved");
+  add(22, student.user.id, "Approved");
+  const collected = add(23, student.user.id, "Approved");
+  db.prepare("INSERT INTO pickups(claim_id,staff_id) VALUES(?,?)").run(collected, admin.user.id);
+  add(24, student.user.id, "Rejected");
+
+  const data = await api("admin/staff", admin);
+  assert.deepEqual(data.desks.map(({ id, pending, ready }) => ({ id, pending, ready })), [
+    { id: 1, pending: 2, ready: 1 },
+    { id: 2, pending: 1, ready: 1 },
+  ]);
+  // The UI derives active staff counts from this roster. It must not contain
+  // the administrator, students, passwords or hashes.
+  assert.deepEqual(data.staff, [{
+    id: staff.user.id, name: staff.user.name, email: staff.user.email,
+    active: true, revision: 1, desks: [1],
+  }]);
+  db.prepare("UPDATE staff_profiles SET active=0 WHERE user_id=?").run(staff.user.id);
+  db.prepare("INSERT INTO staff_desk_assignments(user_id,desk_id) VALUES(?,2)").run(staff.user.id);
+  const changed = await api("admin/staff", admin);
+  assert.deepEqual(changed.staff, [{ ...data.staff[0], active: false, desks: [1, 2] }]);
+  assert.deepEqual(changed.desks, data.desks);
+});
+test("unauthorized staff edits and audit cursor requests cannot read or change administration data", async () => {
+  const { api, admin, staff, student } = await setup();
+  const before = await api("admin/staff", admin);
+  const auditBefore = await api("admin/audit", admin);
+  const path = "admin/staff/" + staff.user.id;
+  const edit = { desks: [2], active: false, revision: before.staff[0].revision };
+  for (const [auth, status, message] of [
+    [null, 401, "Please sign in again."],
+    [student, 403, "Administrator access required."],
+    [staff, 403, "Administrator access required."],
+  ]) {
+    assert.deepEqual(await api(path, auth, "PATCH", edit, status), { error: message });
+    assert.deepEqual(await api("admin/audit?before=100", auth, "GET", null, status), { error: message });
+  }
+  assert.deepEqual(await api("admin/staff", admin), before);
+  assert.deepEqual(await api("admin/audit", admin), auditBefore);
+  await api("claims", staff); // rejected edits must not revoke the staff session
+});
+
+test("admin audit pages are descending, exclusive and stable when new events arrive", async () => {
+  const { api, admin, db } = await setup();
+  const add = db.prepare(
+    "INSERT INTO audit_logs(actor_id,event,entity,target_id,detail,created_at) VALUES(?,'Fixture event','Staff',?,'Fixture detail','2026-11-10T09:00:00Z')",
+  );
+  const ids = Array.from({ length: 82 }, () => Number(add.run(admin.user.id, admin.user.id).lastInsertRowid));
+  const newest = await api("admin/audit", admin);
+  assert.equal(newest.more, true);
+  assert.deepEqual(newest.events.map(e => e.id), ids.slice(-40).reverse());
+  assert.deepEqual(newest.events[0], {
+    id: ids.at(-1), created_at: "2026-11-10T09:00:00Z", event: "Fixture event",
+    entity: "Staff", target_id: admin.user.id, detail: "Fixture detail", actor: admin.user.name,
+  });
+
+  // A new event may arrive while an administrator reads an older page.
+  add.run(admin.user.id, admin.user.id);
+  const older = await api("admin/audit?before=" + newest.events.at(-1).id, admin);
+  assert.equal(older.more, true);
+  assert.deepEqual(older.events.map(e => e.id), ids.slice(2, 42).reverse());
+  const oldest = await api("admin/audit?before=" + older.events.at(-1).id, admin);
+  assert.equal(oldest.more, false);
+  assert.deepEqual(oldest.events.map(e => e.id), ids.slice(0, 2).reverse());
+  assert.deepEqual([...newest.events, ...older.events, ...oldest.events].map(e => e.id), [...ids].reverse());
+
+  const exact = await api("admin/audit?before=" + ids[40], admin);
+  assert.equal(exact.events.length, 40);
+  assert.equal(exact.more, false);
+  assert.deepEqual(await api("admin/audit?before=" + ids[0], admin), { events: [], more: false });
+  for (const before of ["0", "not-a-number", "2147483648"])
+    await api("admin/audit?before=" + before, admin, "GET", null, 400);
+});
 const item = {
   title: "Campus umbrella",
   details: "Found outside",

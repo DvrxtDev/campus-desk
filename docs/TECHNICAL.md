@@ -93,15 +93,29 @@ Base path: `/api/`. JSON requests and responses unless reading a JPEG. Protected
 | POST | /claims/:id/pickup | Verify pass and record handover |
 | POST | /claims/:id/renew-pass | Replace expired/missing pass for received, uncollected item |
 | GET, PATCH | /notifications[/:id] | Match inbox / mark read |
-| GET | /spatial-hotspots | Staff-only aggregate lost-location bands |
+| GET | /spatial-hotspots | Administrator or scoped desk staff: aggregate lost-location bands |
 | GET | /operations[/:id] | Physical inventory and scoped history |
 | PATCH | /operations/:id | Intake, storage, archive, restore |
-| GET, POST | /admin/staff | Staff and desks / create staff |
-| PATCH | /admin/staff/:id | Assign, activate/deactivate |
-| GET | /admin/audit | Paginated audit events |
+| GET, POST | /admin/staff | Administrator only: desk summaries and roster / create desk staff |
+| PATCH | /admin/staff/:id | Administrator only: update assignments and account status |
+| GET | /admin/audit?before=:id | Administrator only: audit history (optional exclusive cursor) |
 | GET | /images/:key | Authorized JPEG |
 
-Responses use appropriate 2xx, 400 validation, 401 authentication, 403 permission, 404 not found, 409 conflict, 413 too large, and 500 generic failures.
+Responses use appropriate 2xx, 400 validation, 401 authentication, 403 permission, 404 not found, 405 unsupported method, 409 conflict, 413 too large, and 500 generic failures.
+
+### Administration and analytics API details
+
+All `/admin/*` routes require an active administrator session. A missing or invalid session returns 401; an authenticated student or desk staff member receives 403.
+
+| Route | Request and successful response |
+|---|---|
+| GET /admin/staff | 200: `{ desks, staff }`. Each desk has `id, name, pending, ready`; each desk staff account has `id, name, email, active, revision, desks` (desk IDs). Administrator and student accounts are omitted. The browser calculates active staff counts and applies name/email and desk filters; there are no corresponding server query parameters. |
+| POST /admin/staff | Body: `name, email, password, desks` (non-empty array of valid desk IDs, up to 20 submitted entries). Creates an active desk staff account, not another administrator. Returns 201 with `{ id }`; duplicate email returns 409. |
+| PATCH /admin/staff/:id | Body: `desks, active, revision` (current revision, boolean status). Returns 200 with `{ ok: true }`; stale revision returns 409 and an unknown/non-staff ID returns 404 for an otherwise valid request. A successful update revokes that account's sessions. |
+| GET /admin/audit | 200: `{ events, more }`. Each event includes `id, created_at, event, entity, target_id, detail, actor`. At most 40 rows ordered by descending ID. Omit `before` for the newest page; supply the final ID of the current page for the next older page. The cursor is exclusive; `more` indicates another page, and an invalid ID returns 400. |
+| GET /spatial-hotspots | 200: array of `{ location_id, band, level }` for the last 90 days through today in China time. Administrators see both campuses; desk staff see assigned desks only. Suppresses locations with fewer than three distinct reporting accounts and returns ranges rather than exact counts. |
+
+See the [administration verification guide](ADMIN-VERIFICATION.md) for counter definitions and repeatable workflow checks.
 
 ## Operational safeguards and limitations
 
