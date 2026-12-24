@@ -31,11 +31,11 @@ async function directory(db) {
   ];
 }
 
-const itemQuery = `SELECT i.id,i.title,i.date,i.event_time,i.category_id,i.location_id,
-  CASE WHEN i.archived_at IS NOT NULL THEN 'Archived' WHEN approved.id IS NULL THEN 'Open' ELSE 'Ready for pickup' END AS status,
-  0 AS mine
-  FROM found_items i LEFT JOIN claims approved ON approved.item_id=i.id AND approved.decision='Approved'
-  WHERE i.id=?`;
+const itemFields = `i.id,i.title,i.date,i.event_time,i.category_id,i.location_id,i.reporter_id,
+  approved.claimant_id AS approved_for,
+  CASE WHEN i.archived_at IS NOT NULL THEN 'Archived' WHEN approved.id IS NULL THEN 'Open' ELSE 'Ready for pickup' END AS status
+  FROM found_items i LEFT JOIN claims approved ON approved.item_id=i.id AND approved.decision='Approved'`;
+const itemQuery = `SELECT ${itemFields} WHERE i.id=?`;
 const reportQuery = `SELECT id,title,date,event_time,noticed_at,category_id,location_id,${alternativeProjection},recovered_at,owner_id
   FROM lost_reports i WHERE id=?`;
 
@@ -60,9 +60,7 @@ export async function syncMatches(db, { itemId, reportId }) {
     const lost = report(row);
     const { results } = await db
       .prepare(
-        `SELECT i.id,i.title,i.date,i.event_time,i.category_id,i.location_id,
-         CASE WHEN i.archived_at IS NOT NULL THEN 'Archived' WHEN approved.id IS NULL THEN 'Open' ELSE 'Ready for pickup' END AS status,0 AS mine
-         FROM found_items i LEFT JOIN claims approved ON approved.item_id=i.id AND approved.decision='Approved'
+        `SELECT ${itemFields}
          WHERE (i.category_id=? AND i.date>=?)
            OR i.id IN (SELECT item_id FROM match_notifications WHERE report_id=?)`,
       )
@@ -71,7 +69,12 @@ export async function syncMatches(db, { itemId, reportId }) {
     for (const item of results) pairs.push([lost, item]);
   }
   for (const [lost, item] of pairs) {
-    const matched = findMatches(lost, [item], map).length > 0;
+    const candidate = {
+      ...item,
+      mine: item.reporter_id === lost.owner_id,
+      status: item.approved_for === lost.owner_id ? "Open" : item.status,
+    };
+    const matched = findMatches(lost, [candidate], map).length > 0;
     if (matched) {
       await db
         .prepare(

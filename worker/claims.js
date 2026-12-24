@@ -105,7 +105,7 @@ export async function claims(db, user, method, key, action, body) {
       for (const claim of results) {
         if (claim.status === "Awaiting intake") claim.pickup_code = null;
       }
-      const { results: events } = await db.prepare(`SELECT e.claim_id,e.event,e.detail,e.created_at,u.name AS actor FROM claim_events e LEFT JOIN users u ON u.id=e.actor_id WHERE e.claim_id IN (SELECT value FROM json_each(?)) ORDER BY e.created_at,e.id`).bind(JSON.stringify(results.map((claim) => claim.id))).all();
+      const { results: events } = await db.prepare(`SELECT e.claim_id,e.event,e.detail,e.created_at${staff ? ",u.name AS actor" : ""} FROM claim_events e LEFT JOIN users u ON u.id=e.actor_id WHERE e.claim_id IN (SELECT value FROM json_each(?)) ORDER BY e.created_at,e.id`).bind(JSON.stringify(results.map((claim) => claim.id))).all();
       for (const claim of results) claim.timeline = events.filter((entry) => entry.claim_id === claim.id);
     }
     return key ? results[0] : results;

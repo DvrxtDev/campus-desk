@@ -354,6 +354,8 @@ test("proof requests, in-person checks and private claim timelines", async () =>
     answered.timeline.map((entry) => entry.event),
     ["Claim submitted", "More proof requested", "Additional proof submitted"],
   );
+  assert(answered.timeline.every((entry) => !("actor" in entry)));
+  assert.equal((await api("claims/" + claim.id, staff)).timeline[1].actor, "Wei Zhang");
   await api("claims/" + claim.id + "/request", staff, "POST", {
     mode: "in_person",
     question: "Bring the matching charger to the Main Campus desk.",
@@ -482,6 +484,11 @@ test("new matches create private, readable notifications and stale matches disap
     items: [],
     unread: 0,
   });
+  const own = await api("found-items", student, "POST", { ...item, title: "Headphones", category_id: 1 }, 201);
+  await api("lost-reports/" + lost.id, student, "PATCH", { details: "Folding headset" });
+  inbox = await api("notifications", student);
+  assert.deepEqual(inbox.items.map((n) => n.item_id), [found.id]);
+  await api("found-items/" + own.id, student, "DELETE");
   await api("notifications/" + inbox.items[0].id, finder, "PATCH", {});
   assert.equal((await api("notifications", student)).unread, 1);
   await api("notifications/" + inbox.items[0].id, student, "PATCH", {});
@@ -802,6 +809,9 @@ test("a collected item is linked to the matching lost report", async () => {
   const code = (await api("claims/" + id, student)).pickup_code;
   await api("claims/" + id + "/pickup", staff, "POST", { pickup_code: code });
   assert.equal((await api("lost-reports/" + r.id, student)).returned_item, 24);
+  await api("lost-reports/" + r.id, student, "PATCH", { details: "Black case with a zip" });
+  assert.equal((await api("lost-reports/" + r.id, student)).returned_item, 24);
+  assert.equal((await api("notifications", student)).items.length, 0);
 });
 test("claim changes without a revision are refused", async () => {
   const { api, student, staff } = await setup();
