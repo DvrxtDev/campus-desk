@@ -278,6 +278,56 @@ test("admin desk totals count claims by assigned or legacy desk and exclude comp
   assert.deepEqual(changed.staff, [{ ...data.staff[0], active: false, desks: [1, 2] }]);
   assert.deepEqual(changed.desks, data.desks);
 });
+test("unauthorized staff edits and audit cursor requests cannot read or change administration data", async () => {
+  const { api, admin, staff, student } = await setup();
+  const before = await api("admin/staff", admin);
+  const auditBefore = await api("admin/audit", admin);
+  const path = "admin/staff/" + staff.user.id;
+  const edit = { desks: [2], active: false, revision: before.staff[0].revision };
+  for (const [auth, status, message] of [
+    [null, 401, "Please sign in again."],
+    [student, 403, "Administrator access required."],
+    [staff, 403, "Administrator access required."],
+  ]) {
+    assert.deepEqual(await api(path, auth, "PATCH", edit, status), { error: message });
+    assert.deepEqual(await api("admin/audit?before=100", auth, "GET", null, status), { error: message });
+  }
+  assert.deepEqual(await api("admin/staff", admin), before);
+  assert.deepEqual(await api("admin/audit", admin), auditBefore);
+  await api("claims", staff); // rejected edits must not revoke the staff session
+});
+
+test("admin audit pages are descending, exclusive and stable when new events arrive", async () => {
+  const { api, admin, db } = await setup();
+  const add = db.prepare(
+    "INSERT INTO audit_logs(actor_id,event,entity,target_id,detail,created_at) VALUES(?,'Fixture event','Staff',?,'Fixture detail','2026-11-10T09:00:00Z')",
+  );
+  const ids = Array.from({ length: 82 }, () => Number(add.run(admin.user.id, admin.user.id).lastInsertRowid));
+  const newest = await api("admin/audit", admin);
+  assert.equal(newest.more, true);
+  assert.deepEqual(newest.events.map(e => e.id), ids.slice(-40).reverse());
+  assert.deepEqual(newest.events[0], {
+    id: ids.at(-1), created_at: "2026-11-10T09:00:00Z", event: "Fixture event",
+    entity: "Staff", target_id: admin.user.id, detail: "Fixture detail", actor: admin.user.name,
+  });
+
+  // A new event may arrive while an administrator reads an older page.
+  add.run(admin.user.id, admin.user.id);
+  const older = await api("admin/audit?before=" + newest.events.at(-1).id, admin);
+  assert.equal(older.more, true);
+  assert.deepEqual(older.events.map(e => e.id), ids.slice(2, 42).reverse());
+  const oldest = await api("admin/audit?before=" + older.events.at(-1).id, admin);
+  assert.equal(oldest.more, false);
+  assert.deepEqual(oldest.events.map(e => e.id), ids.slice(0, 2).reverse());
+  assert.deepEqual([...newest.events, ...older.events, ...oldest.events].map(e => e.id), [...ids].reverse());
+
+  const exact = await api("admin/audit?before=" + ids[40], admin);
+  assert.equal(exact.events.length, 40);
+  assert.equal(exact.more, false);
+  assert.deepEqual(await api("admin/audit?before=" + ids[0], admin), { events: [], more: false });
+  for (const before of ["0", "not-a-number", "2147483648"])
+    await api("admin/audit?before=" + before, admin, "GET", null, 400);
+});
 const item = {
   title: "Campus umbrella",
   details: "Found outside",
