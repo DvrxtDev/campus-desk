@@ -36,7 +36,7 @@ The team shares coordination, the final version and the submission. Each member 
 | `backend/` | `worker/` holds the REST API |
 | `database/schema.sql` | `database/schema.sql`. The migrations are in `drizzle/` and the schema source is `db/schema.ts` |
 | Tests | `tests/` |
-| Documentation | `docs/` |
+| Documentation | `docs/`. The course reports are in `docs/reports/` |
 
 The interface and the API run from one project, so there is one `package.json` and one start command.
 
@@ -95,6 +95,14 @@ Passwords from previous versions are converted to bcrypt after a successful logi
 - [Modules and responsibilities](docs/MODULES.md)
 - [Local setup, builds and database upgrades](docs/LOCAL-SETUP.md)
 - [Original roadmap](ROADMAP.md). This is planning history, not proof of implementation.
+
+## Course reports
+
+- [D-1 Software Requirements Specification](docs/reports/D1-SRS.pdf)
+- [D-2 System Design](docs/reports/D2-System-Design.pdf)
+- [D-3 Test Report](docs/reports/D3-Test-Report.pdf)
+
+Student IDs are left out of these copies. The test report cites log files in `03-Evidence`. They are part of the course submission package and are not in this repository.
 
 ## Scope boundary
 
