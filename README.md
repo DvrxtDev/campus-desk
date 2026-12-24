@@ -15,9 +15,34 @@ The four members are equal full-stack developers.
 
 The team shares coordination, the final version and the submission. Each member is responsible for the interface, service logic, database interactions, tests, documentation and commits of their module. These are assignments, not a record of completed work. See [Modules and responsibilities](docs/MODULES.md) for the files, endpoints, tables and tests.
 
-## Run locally (macOS / Windows / Linux)
+## Features
 
-Use Node.js 22.13+ (Node 24 recommended for the SQLite integration tests).
+- Lost reports with a time range, up to three possible places and an optional photo
+- Found item catalog with search by item name, category, building or campus map, in English and Chinese
+- Suggested matches with an alert inbox, and a warning before a student sends the same report twice
+- Ownership claims with private proof, extra questions, an in-person check and a claim timeline
+- Side by side comparison of competing claims, with only one approval per item
+- Physical intake, storage slots, archive and restore, and an item history
+- Single-use pickup pass with a QR code, seven-day expiry, renewal and one receipt
+- Staff accounts, desk assignments, audit history and a lost item hotspot layer on the campus map
+- Four roles: visitor, student, desk staff and administrator
+- A layout for desktop and phone screens
+
+## Project folders
+
+| Course structure | In this repository |
+|---|---|
+| `frontend/` | `app/` holds the React interface. `public/` holds images and fonts |
+| `backend/` | `worker/` holds the REST API |
+| `database/schema.sql` | `database/schema.sql`. The migrations are in `drizzle/` and the schema source is `db/schema.ts` |
+| Tests | `tests/` |
+| Documentation | `docs/` |
+
+The interface and the API run from one project, so there is one `package.json` and one start command.
+
+## Install and run (Windows, macOS or Linux)
+
+You need Node.js 22.13 or later (Node 24 is recommended), npm and an internet connection for the first installation. Open a terminal in the project folder and run these commands one at a time:
 
 ```sh
 npm ci
@@ -26,9 +51,20 @@ npm test
 npm run dev
 ```
 
-Open the URL printed by the development server. The local command applies all twelve ordered SQL migrations to the local D1 emulator. Re-running it is safe on databases initialized through that command. For a pre-existing preview whose migrations were applied manually, follow the pending-migration procedure in [Hosting](docs/HOSTING.md) instead; do not replay applied SQL or delete existing data. R2 stores photos separately. The catalog and demo accounts are seeded on first use.
+Open the address printed by the last command, normally `http://localhost:5173`. No cloud account is needed. `npm run db:local` applies all twelve SQL migrations to a local database and is safe to run again. The catalog and the demo accounts are created on first use.
 
-For a production build, use `npm run build`. The published site uses Cloudflare Workers, D1 and R2; it remains private (the course demo login is a second, application-level identity). See [Hosting](docs/HOSTING.md) for the deployment profile and migration commands.
+Demo accounts, all with the password `Campus2026!`:
+
+| Role | Email |
+|---|---|
+| Administrator | desk@demo.test |
+| Desk staff, main campus | operator@demo.test |
+| Student | student@demo.test |
+| Second student | rival@demo.test |
+
+These accounts are fictional. Do not use them for real data or on a public server.
+
+[Local setup](docs/LOCAL-SETUP.md) covers the production build, rehearsals with fresh records, database upgrades and common problems.
 
 ## Demonstrate the application
 
@@ -39,7 +75,7 @@ For a production build, use `npm run build`. The published site uses Cloudflare 
 5. Sign in as the desk staff and record pickup using the pass code. Under **Collected**, choose **Check code** and enter the same code. It must be rejected.
 6. For administrator functions, select **Try administrator**. Review desks, staff assignment and audit history.
 
-Use a fresh local database for repeatable rehearsals. Shared hosted records persist, so use a new fictional item for each run. A staff member cannot see another desk's private queue.
+Local records stay after a restart. [Local setup](docs/LOCAL-SETUP.md) explains how to begin a rehearsal with fresh records. A staff member cannot see another desk's private queue.
 
 ## Architecture
 
@@ -52,16 +88,17 @@ Use a fresh local database for repeatable rehearsals. Shared hosted records pers
 | Authentication | bcrypt (cost 10), HS256 JWT via jose, eight-hour revocable sessions |
 | Tests | Node test runner, SQLite-backed route integration tests, pure-function tests |
 
-Passwords from previous versions are converted to bcrypt after a successful login. Old opaque sessions no longer authenticate; users sign in again. The JWT key is randomly generated on the server and stored only in the private D1 database; no signing material is in the repository or client. The current project is a private demonstration, not a university production service.
+Passwords from previous versions are converted to bcrypt after a successful login. Old opaque sessions no longer authenticate; users sign in again. The JWT key is randomly generated on the server and stored only in the private D1 database; no signing material is in the repository or client. The project is a course demonstration, not a university production service.
 
 - [Technical specification and API](docs/TECHNICAL.md)
 - [Validation and demo checklist](docs/VALIDATION.md)
 - [Modules and responsibilities](docs/MODULES.md)
-- [Original roadmap](ROADMAP.md) — planning history, not proof of implementation.
+- [Local setup, builds and database upgrades](docs/LOCAL-SETUP.md)
+- [Original roadmap](ROADMAP.md). This is planning history, not proof of implementation.
 
 ## Scope boundary
 
-Implemented: report and inventory management, location directory/maps, matching and notifications, claim comparison and private proof, staff/desk assignments, intake and storage, single-use pickup and pass renewal, audit history, unclaimed inventory and aggregated location hotspots. Recovery analytics beyond the current operational counters, Excel/PDF exports, real university SSO and general public deployment are outside the course release.
+Implemented: report and inventory management, location directory/maps, matching and notifications, claim comparison and private proof, staff/desk assignments, intake and storage, single-use pickup and pass renewal, audit history, unclaimed inventory and aggregated location hotspots. Recovery analytics beyond the current operational counters, Excel/PDF exports, real university SSO and public deployment are outside the course release.
 
 ## Report locations and upgrades
 
@@ -75,10 +112,7 @@ Stop local writes and back up an existing database before upgrading. Run `npm ru
 
 Imported source revision 3f7a8aff6639be81d6aabfe9a5ddc528712bddcc. Later changes are in this repository's history. The React frontend is in app/ and the REST backend is in worker/.
 
-Fictional local demo administrator: desk@demo.test / Campus2026!
-Demo student: student@demo.test / Campus2026!
-Main-campus operator: operator@demo.test / Campus2026!
-Do not use these accounts for real data or public deployment.
+### Open-source software
 
 Open-source dependencies and exact versions are declared in package.json and
 package-lock.json (React, Vinext, Cloudflare tooling, Drizzle, jose, bcryptjs,
@@ -87,3 +121,7 @@ vendor/shadcn-tailwind-4.13.0.LICENSE.md. Font notice: public/font-license.txt.
 NUIST artwork and campus map references: public/nuist/credits.txt.
 These assets are used for an unofficial academic demonstration; official
 deployment or redistribution requires appropriate permissions.
+
+### AI assistance
+
+AI assistants were used for help. An early development workspace used ChatGPT. Claude Code helped with later fixes, tests and documents, and the commits prepared with it name it as co-author. The group is responsible for the final work.

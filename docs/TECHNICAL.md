@@ -2,7 +2,7 @@
 
 ## Actors and permissions
 
-- Visitor: shared found-item catalog only inside the private Site boundary.
+- Visitor: shared found-item catalog only. This applies to the local demonstration (`npm run dev`). A production build asks for sign-in first.
 - Student: register, manage own reports and eligible found listings, submit or withdraw own pending claims, respond to proof requests, view own claim history and pickup pass.
 - Staff: assigned collection desks only; claim evidence, decisions, physical intake/storage, assignment, archival/restore, pickup receipt and expired pass renewal.
 - Administrator: all desks, staff account creation/activation/assignment, audit records, desk counts. A student registration cannot choose a staff role.
@@ -29,7 +29,7 @@ flowchart TD
  C -->|Yes| D[JWT signature and claims]
  D --> E[Revocable session and current role]
  E --> F[Service and desk authorization]
- C -->|Guest catalog| F
+ C -->|Visitor catalog| F
  F --> G[(D1 SQLite)]
  F --> H[(R2 photos)]
 ```
@@ -107,4 +107,4 @@ Responses use appropriate 2xx, 400 validation, 401 authentication, 403 permissio
 
 Claims and claim-timeline changes are transactional; stale revisions are rejected. The database permits one approved claim per item and one pickup receipt per claim. Renewing an expired pass replaces its code without disclosing it to staff; old, used and unissued codes fail. Staff scope is enforced in the write query. An approval is not physical possession: intake is recorded separately.
 
-This is an academic prototype with built-in fictional demo credentials and private hosting. Real deployment would require individual university identities, secure external secret management and rotation, login abuse protection, formal data retention, institutional map/data permission, monitoring and a privacy review.
+This is an academic prototype with built-in fictional demo credentials. It runs locally. Real deployment would require individual university identities, secure external secret management and rotation, login abuse protection, formal data retention, institutional map/data permission, monitoring and a privacy review.
