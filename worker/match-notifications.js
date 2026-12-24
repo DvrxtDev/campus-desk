@@ -68,30 +68,34 @@ export async function syncMatches(db, { itemId, reportId }) {
       .all();
     for (const item of results) pairs.push([lost, item]);
   }
+  const matched = [];
+  const stale = [];
   for (const [lost, item] of pairs) {
     const candidate = {
       ...item,
       mine: item.reporter_id === lost.owner_id,
       status: item.approved_for === lost.owner_id ? "Open" : item.status,
     };
-    const matched = findMatches(lost, [candidate], map).length > 0;
-    if (matched) {
-      await db
-        .prepare(
-          `INSERT INTO match_notifications(user_id,report_id,item_id)
-           VALUES(?,?,?) ON CONFLICT(report_id,item_id) DO NOTHING`,
-        )
-        .bind(lost.owner_id, lost.id, item.id)
-        .run();
-    } else {
-      await db
-        .prepare(
-          "DELETE FROM match_notifications WHERE report_id=? AND item_id=?",
-        )
-        .bind(lost.id, item.id)
-        .run();
-    }
+    const list = findMatches(lost, [candidate], map).length ? matched : stale;
+    list.push([lost.id, item.id]);
   }
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO match_notifications(user_id,report_id,item_id)
+         SELECT r.owner_id,r.id,i.id FROM json_each(?) p
+         JOIN lost_reports r ON r.id=p.value->>0
+         JOIN found_items i ON i.id=p.value->>1
+         WHERE true ON CONFLICT(report_id,item_id) DO NOTHING`,
+      )
+      .bind(JSON.stringify(matched)),
+    db
+      .prepare(
+        `DELETE FROM match_notifications WHERE (report_id,item_id) IN
+         (SELECT value->>0,value->>1 FROM json_each(?))`,
+      )
+      .bind(JSON.stringify(stale)),
+  ]);
 }
 
 export async function notifications(db, user, method, key) {

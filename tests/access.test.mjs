@@ -455,7 +455,7 @@ test("invalid pins, locations and time ranges are rejected", async () => {
 });
 
 test("new matches create private, readable notifications and stale matches disappear", async () => {
-  const { api, student } = await setup();
+  const { api, student, db } = await setup();
   const finder = await login(api, "rival");
   const lost = await api(
     "lost-reports",
@@ -501,6 +501,20 @@ test("new matches create private, readable notifications and stale matches disap
     location_id: 10023,
   });
   assert.equal((await api("notifications", student)).items.length, 0);
+  for (let i = 0; i < 60; i++)
+    db.prepare(
+      "INSERT INTO found_items(title,details,date,category_id,location_id,reporter_id) VALUES(?,?,?,1,?,3)",
+    ).run(i ? "Cable " + i : "Headphones", "Desk copy", "2026-11-11", i ? 10029 : 10296);
+  const prepare = db.prepare;
+  let queries = 0;
+  db.prepare = function (sql) {
+    queries++;
+    return prepare.call(this, sql);
+  };
+  await api("lost-reports/" + lost.id, student, "PATCH", { details: "Checked again" });
+  db.prepare = prepare;
+  assert(queries < 20, "queries: " + queries);
+  assert.equal((await api("notifications", student)).items.length, 1);
   await api("lost-reports/" + lost.id, student, "PATCH", { recovered: true });
   assert.equal((await api("notifications", student)).items.length, 0);
 });
