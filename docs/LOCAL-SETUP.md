@@ -48,6 +48,7 @@ Replace the file name with the missing migration. After 0010, run `scripts/backf
 | Message | What to do |
 |---|---|
 | Port 5173 is already in use | Close the other development server, then run `npm run dev` again |
+| `EACCES` on port 5173 | Another program, such as a VPN application, can hold the port. Try again or use `npm run dev -- --port 5300` |
 | `no such table` | Run `npm run db:local`, then restart the server |
 | `EPERM` during a build on Windows | Stop `npm start` and run the build again |
 | Node.js version error | Install Node.js 22.13 or later |

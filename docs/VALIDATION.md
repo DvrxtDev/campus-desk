@@ -2,11 +2,36 @@
 
 ## Automated validation
 
-Run `npm test` from the repository root. The test runner uses temporary in-memory SQLite databases with the project's SQL migrations. It does not mutate hosted records.
+Run `npm test` from the repository root. The test runner uses temporary in-memory SQLite databases with the project's SQL migrations. It does not change the records in `.wrangler/state`.
 
 Last verified suite: **50 passed, 0 failed** on 24 December 2026 (30 route-level/integration test groups and 20 unit/pure-function checks). Includes legacy migration, server role boundaries, cross-campus access, audit rollback, matching, duplicates, location aliases, multilingual labels, hotspots, bcrypt migration, token forgery/expiry/revocation, stale or missing claim revisions, open in-person checks, sign-out of one session, photo retention after a matching failure, hotspot dates in China time, returned items on lost reports, transactional timelines and expired pickup pass renewal.
 
-Fresh D1 setup: all twelve SQL migrations applied successfully in a disposable local emulator. A separate v13 fixture retained both alternative locations, slot order and the original pin through upgrade and a second run. The four additional tests cover the upgrade guard, relational constraints, matching and duplicate detection, and audit rollback. Prior browser smoke checks: catalog displayed seven seeded listings; student sign-in and sign-out succeeded; desk staff sign-in, claim queue and pickup queue loaded.
+The twelve migrations also apply to a new local database, and a second run changes nothing. A separate v13 database kept both alternative locations, their order and the original pin through the upgrade and a second run.
+
+## Additional checks on the final source
+
+These checks ran on 24 December 2026 on one Windows laptop with Node.js 24.15.0 and Microsoft Edge. The phone screens and the users were simulated by software. No real phone was used.
+
+| Check | How it was done | Result |
+|---|---|---|
+| Clean installation | New clone in a folder with spaces and Chinese characters, then the README steps | All steps succeeded and the first page listed seven items |
+| Type check and build | TypeScript check and production build | No errors |
+| Desktop pages | 44 page checks at 1280 px, three roles, English and Chinese | No page errors, missing pictures or sideways scrolling |
+| Phone pages (simulated) | 66 page checks with touch emulation at 390 x 844, 360 x 740 and 740 x 360 | No sideways scrolling. A few text links are 19 px high |
+| Phone workflow (simulated) | Claim, approval, intake and pickup with simulated touch | The correct code worked once. Wrong and used codes were refused |
+| 40 users for 30 seconds (simulated) | 632 requests against one local server | No failed request. The slowest took 0.50 s |
+| 100 users at the same instant (simulated) | Four runs with 924 requests each | No failed request. One claim approved and 99 rejected in every run. Each run took 17 to 20 s |
+| Saving a lost report that matches 300 items | The same steps before and after the change to one batch | About 0.49 s before and 0.02 s after |
+
+With 100 users at once, registering and opening the first pages took up to 9 seconds because one local server checks all passwords in turn. An earlier run on a previous build, with older test records in the database, returned one HTTP 503 for a new listing. It did not appear again in the four runs above.
+
+## Not tested
+
+- Real phones and tablets
+- The classroom computer (no observations were saved)
+- A real network, a cloud service or production load
+- Screen readers
+- Camera scanning. The application has no scanner and staff type the code
 
 ## Known lint findings
 
@@ -28,7 +53,7 @@ Fresh D1 setup: all twelve SQL migrations applied successfully in a disposable l
 
 Fix these in a separate change. `client.js`, `locale.jsx` and `desk.jsx:1022` affect every page, so change them one at a time and check both languages.
 
-## Demo acceptance checklist (to execute before defense)
+## Demo acceptance checklist
 
 | Step | Expected result |
 |---|---|
@@ -50,4 +75,4 @@ Fix these in a separate change. `client.js`, `locale.jsx` and `desk.jsx:1022` af
 | Switch language | Controls/status labels change |
 | Change viewport to classroom and phone widths | Content remains usable |
 
-Record observations from the actual demo, including any failures. Do not mark unperformed manual tests as passed. Confirm each group member can explain both the student and desk workflows. 
+Use this list to repeat the checks on another computer or a real phone. Record what you see, including any failures. Do not mark unperformed manual tests as passed. Confirm each group member can explain both the student and desk workflows. 
