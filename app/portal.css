@@ -986,3 +986,16 @@ html:lang(zh) :is(.page-intro, .record-note, .guide p, .dialog-copy, .callout) {
     font-size: 0.82rem;
   }
 }
+@media (pointer: coarse) {
+  .quick-links a,
+  .quick-links button,
+  .campus-footer .wrap > a:last-child {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+}
+.error,
+.callout {
+  scroll-margin: 110px 0 24px;
+}

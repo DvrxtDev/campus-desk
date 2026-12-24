@@ -24,7 +24,7 @@ Fresh D1 setup: all twelve SQL migrations applied successfully in a disposable l
 | `app/ui.jsx:114` | set-state-in-effect | The failed photo state is cleared after the image changes | One extra render | Give the photo a `key` with its image key |
 | `app/views/inventory.jsx:51` | set-state-in-effect | The search field copies the address after it changes | One extra render | Give the search field a `key` with the query |
 | `app/views/spatial.jsx:47` | set-state-in-effect | Recent places are read after the first render | One extra render | Read them in the initial state and reset with a `key` |
-| `app/views/staff.jsx:78` | immutability | The page address is assigned inside the component | None seen | Move the assignment to a helper (tried in a separate copy, error cleared) |
+| `app/views/staff.jsx:79` | immutability | The page address is assigned inside the component | None seen | Move the assignment to a helper (tried in a separate copy, error cleared) |
 
 Fix these in a separate change. `client.js`, `locale.jsx` and `desk.jsx:1022` affect every page, so change them one at a time and check both languages.
 
