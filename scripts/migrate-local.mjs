@@ -1,6 +1,6 @@
 // Keep Wrangler's normal migration ledger. Only upgrades from a schema with
 // the legacy column need the intermediate stop and the separate data copy.
-import "./sites-env.mjs";
+import "./local-env.mjs";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 
@@ -14,7 +14,7 @@ function run(command, flags, file = config, capture = false) {
 const [columns] = JSON.parse(run(["execute"], ["--json", "--command",
   "PRAGMA table_info(lost_reports)"], config, true));
 if (columns.results.some(col => col.name === "alternatives")) {
-  const dir = mkdtempSync(".sites-runtime/location-upgrade-");
+  const dir = mkdtempSync(".wrangler/runtime/location-upgrade-");
   try {
     const stage = JSON.parse(readFileSync(config, "utf8"));
     stage.d1_databases[0].migrations_dir = ".";

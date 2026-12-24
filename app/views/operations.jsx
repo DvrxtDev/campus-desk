@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { useLocale } from "../locale.jsx";
 import { auditDetail } from "../translate.js";
 import { request, useData, ref, time } from "../client.js";
-import { Photo, Status, PageTitle, Load, ErrorText, useAction, Empty } from "../ui.jsx";
+import { Photo, Status, PageTitle, Load, ErrorText, useAction, useReveal, Empty } from "../ui.jsx";
 
 const states = ["Awaiting intake", "In storage", "Ready for pickup", "Returned", "Archived"];
 
@@ -13,22 +13,23 @@ export function Operations({ token, params }) {
   const [query,setQuery] = useState("");
   const [desk,setDesk] = useState("");
   const [filter,setFilter] = useState("");
-  const [notice,setNotice] = useState("");
+  const [notice,setNotice] = useState(null);
+  const noticePlace = useReveal(notice);
   const [shown,setShown] = useState(selected);
   if (shown !== selected) {
     setShown(selected);
-    setNotice("");
+    setNotice(null);
   }
   return <>
     <PageTitle tag={t("Staff workspace")} title={t("Physical inventory")} action={<button onClick={data.reload}>{t("Refresh")}</button>}>
       {t("Confirm intake, track storage and manage unclaimed property.")}
     </PageTitle>
-    {notice && <p className="callout" role="status">{t(notice)}</p>}
+    {notice && <p className="callout" role="status" ref={noticePlace}>{t(notice.text)}</p>}
     <Load state={data}>
       {({items,desks,staff,history}) => {
         if(selected) return <>
           <a className="text back" href="#/operations">{t("Back to inventory")}</a>
-          <InventoryDetail key={items[0].id+":"+items[0].inventory_revision} item={items[0]} staff={staff} history={history} token={token} done={()=>{setNotice("Inventory updated.");data.reload();}} />
+          <InventoryDetail key={items[0].id+":"+items[0].inventory_revision} item={items[0]} staff={staff} history={history} token={token} done={()=>{setNotice({text:"Inventory updated."});data.reload();}} />
         </>;
         const scoped=items.filter(i=>!desk||String(i.desk_id)===desk);
         const rows=scoped.filter(i=>(!filter||i.status===filter)&&[ref(i.id),i.title,i.category,i.storage_slot,i.assigned_name,t(i.desk_name),i.building].some(s=>String(s||"").toLowerCase().includes(query.toLowerCase())));

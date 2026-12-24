@@ -2,7 +2,7 @@ import { useLocale } from "../locale.jsx";
 import { auditDetail } from "../translate.js";
 import React, { useState, useRef, useEffect } from "react";
 import { request, useData } from "../client.js";
-import { Load, PageTitle, ErrorText, useAction } from "../ui.jsx";
+import { Load, PageTitle, ErrorText, useAction, useReveal } from "../ui.jsx";
 
 function StaffEditor({ account, desks, close, done, token }) {
   const { t } = useLocale();
@@ -176,6 +176,7 @@ function Roster({ token }) {
   const state = useData("admin/staff", token);
   const [editing, setEditing] = useState(null);
   const [notice, setNotice] = useState("");
+  const noticePlace = useReveal(notice);
   const [desk, setDesk] = useState("");
   const [filter, setFilter] = useState("");
   return (
@@ -210,7 +211,7 @@ function Roster({ token }) {
             </div>
             <div role="status">
               {notice && (
-                <p className="callout notice">
+                <p className="callout notice" ref={noticePlace}>
                   {notice[0]}
                   {t(notice[1])}
                 </p>

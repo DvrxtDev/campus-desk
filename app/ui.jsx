@@ -190,11 +190,20 @@ export function Empty({ icon = "archive", title, children, action }) {
   );
 }
 
+export function useReveal(message) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (message) ref.current?.scrollIntoView({ block: "nearest" });
+  }, [message]);
+  return ref;
+}
+
 export function ErrorText({ children }) {
   const { t } = useLocale();
+  const place = useReveal(children);
 
   return children ? (
-    <p className="error" role="alert">
+    <p className="error" role="alert" ref={place}>
       <Icon name="alert" size={17} />
       <span>{t(children)}</span>
     </p>

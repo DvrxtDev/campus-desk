@@ -553,6 +553,9 @@
   }
 }
 @media (max-height: 520px) and (orientation: landscape) {
+  .spatial-main .map-holder {
+    height: 60dvh;
+  }
   .map-panel {
     height: 100dvh;
     width: 100vw;

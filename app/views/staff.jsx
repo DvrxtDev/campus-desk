@@ -11,6 +11,7 @@ import {
   ConfirmDialog,
   PageTitle,
   useAction,
+  useReveal,
 } from "../ui.jsx";
 import { CategoryGuide, ClaimTimeline } from "../verification.jsx";
 
@@ -82,6 +83,7 @@ export function StaffDesk({ token, pickup, params, user }) {
   const action = useAction();
   const [selected, setSelected] = useState(null);
   const [notice, setNotice] = useState("");
+  const noticePlace = useReveal(notice);
   const [verificationNote, setVerificationNote] = useState("");
   const [pickupCode, setPickupCode] = useState("");
   const [checkedInPerson, setCheckedInPerson] = useState(false);
@@ -156,7 +158,7 @@ export function StaffDesk({ token, pickup, params, user }) {
       </PageTitle>
       <div aria-live="polite">
         {notice && (
-          <p className="callout notice">
+          <p className="callout notice" ref={noticePlace}>
             <Icon name="check" size={18} />
             {t(notice)}
           </p>

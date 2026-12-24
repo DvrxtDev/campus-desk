@@ -35,13 +35,13 @@ async function route(request, db, bucket, preview = false) {
     const register = path === "auth/register";
     return json(await signIn(db, body, register), register ? 201 : 200);
   }
-  // The private Site identity can browse the shared catalog. Personal data,
-  // claims and every write require the application's role-specific session.
+  // Visitors can browse the shared catalog in the local demonstration only.
+  // Personal data, claims and every write require a signed-in session.
   const visitor =
     method === "GET" &&
     !request.headers.has("X-Desk-Session") &&
     !request.headers.has("Authorization") &&
-    (preview || request.headers.has("oai-authenticated-user-id")) &&
+    preview &&
     /^(lookups|found-items(\/\d+)?|images\/[a-f0-9-]+)$/.test(path);
   if (path === "lookups") {
     await seed(db);
