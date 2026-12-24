@@ -19,7 +19,12 @@ export function chinese(text) {
   return text;
 }
 export function auditDetail(text, t) {
-  if (text.startsWith("Approved claim #"))
-    return t("Approved claim") + " #" + text.slice(16);
-  return text.split(" · ").map(t).join(" · ");
+  return text
+    .split(" · ")
+    .map((part) => {
+      const [, label, id] =
+        /^(Approved claim|Competing approved claim|Staff) #(\d+)$/.exec(part) || [];
+      return label ? t(label) + " #" + id : t(part);
+    })
+    .join(" · ");
 }

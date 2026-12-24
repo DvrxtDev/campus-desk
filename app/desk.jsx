@@ -423,6 +423,18 @@ function Activity({ params, token, places }) {
   const [edit, setEdit] = useState(null);
   const [withdraw, setWithdraw] = useState(null);
   useEffect(() => setEdit(null), [tab]);
+  async function changeClaim(claim, method, body) {
+    try {
+      await request("claims/" + claim.id, token, method, {
+        ...body,
+        revision: claim.revision,
+      });
+      state.reload();
+    } catch (error) {
+      if (error.status === 409) state.reload();
+      throw error;
+    }
+  }
   const viewStatus = (claim) => {
     if (claim.decision === "Approved") return claim.status;
     if (claim.decision === "Pending" && claim.verification_state !== "Submitted")
@@ -534,10 +546,7 @@ function Activity({ params, token, places }) {
                           onSubmit={(event) => {
                             event.preventDefault();
                             const proof_response = new FormData(event.currentTarget).get("proof_response");
-                            action.run(async () => {
-                              await request("claims/" + record.id, token, "PATCH", { proof_response, revision: record.revision });
-                              state.reload();
-                            });
+                            action.run(() => changeClaim(record, "PATCH", { proof_response }));
                           }}
                         >
                           <label>
@@ -599,11 +608,8 @@ function Activity({ params, token, places }) {
                           "evidence",
                         );
                         action.run(async () => {
-                          await request("claims/" + record.id, token, "PATCH", {
-                            evidence, revision: record.revision,
-                          });
+                          await changeClaim(record, "PATCH", { evidence });
                           setEdit(null);
-                          state.reload();
                         });
                       }}
                     >
@@ -729,8 +735,7 @@ function Activity({ params, token, places }) {
           onConfirm={() =>
             action.run(async () => {
               try {
-                await request("claims/" + withdraw.id, token, "DELETE", { revision: withdraw.revision });
-                state.reload();
+                await changeClaim(withdraw, "DELETE");
               } finally {
                 setWithdraw(null);
               }
@@ -1018,7 +1023,9 @@ export default function App() {
     function expired() {
       sessionStorage.removeItem("campus-session");
       setSession(null);
-      go("login?next=" + encodeURIComponent(location.hash.slice(2)));
+      const next = location.hash.slice(2);
+      if (!next.startsWith("login"))
+        go("login?next=" + encodeURIComponent(next));
     }
     addEventListener("session-ended", expired);
     return () => removeEventListener("session-ended", expired);
