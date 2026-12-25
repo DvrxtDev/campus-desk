@@ -113,6 +113,13 @@ test("upgrade preserves earlier claims, pickups, sessions and photos", async () 
   db.exec(
     "UPDATE claims SET decision='Approved',reviewer_id=3,decided_at='2026-11-01' WHERE id=1; INSERT INTO pickups(claim_id,staff_id) VALUES(1,3); INSERT INTO sessions VALUES('old',3,2147483647);INSERT INTO lost_reports(owner_id,title,date,details,category_id,location_id,image_key) VALUES(1,'Case','2026-11-01','Details',1,1,'private');",
   );
+  // Compare the original rows without columns introduced by later migrations.
+  const addedColumns = new Set([
+    "desk_id", "alternatives", "noticed_at", "event_time",
+    "verification_state", "proof_request", "proof_response", "in_person_required",
+    "revision", "intake_at", "intake_by", "storage_slot", "assigned_staff_id",
+    "archived_at", "archive_reason", "inventory_revision",
+  ]);
   const snapshot = () =>
     [
       "claims",
@@ -125,20 +132,10 @@ test("upgrade preserves earlier claims, pickups, sessions and photos", async () 
       db
         .prepare("SELECT * FROM " + t + " ORDER BY 1")
         .all()
-        .map(
-          ({
-            desk_id,
-            alternatives,
-            noticed_at,
-            event_time,
-            verification_state,
-            proof_request,
-            proof_response,
-            in_person_required,
-            revision,
-            intake_at, intake_by, storage_slot, assigned_staff_id, archived_at, archive_reason, inventory_revision,
-            ...r
-          }) => r,
+        .map((row) =>
+          Object.fromEntries(
+            Object.entries(row).filter(([name]) => !addedColumns.has(name)),
+          ),
         ),
     );
   const prev = snapshot();

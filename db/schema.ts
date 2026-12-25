@@ -202,7 +202,7 @@ export const profiles = sqliteTable(
     revision: integer("revision").notNull().default(1),
     editId: text("edit_id"),
   },
-  (t) => [
+  () => [
     check("permission_type", sql`permission IN ('staff','admin')`),
     check("active_flag", sql`active IN (0,1)`),
   ],

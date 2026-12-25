@@ -1,6 +1,6 @@
 import { ReportSummary } from "./reporting.jsx";
 import { useLocale } from "./locale.jsx";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useData, day, ref } from "./client.js";
 import { Empty, Icon, Load, PageTitle, Photo } from "./ui.jsx";
@@ -74,7 +74,7 @@ export function Shortcuts({ hash, admin, menu, token, lookups, closeMenu }) {
   const { t } = useLocale();
 
   const [modal, setModal] = useState(null);
-  useEffect(() => setModal(null), [hash, token]);
+  const route = useMemo(() => ({ hash, token }), [hash, token]);
   function apply(filters) {
     const q = new URLSearchParams(
       Object.entries(filters).filter(([, val]) => val),
@@ -113,7 +113,7 @@ export function Shortcuts({ hash, admin, menu, token, lookups, closeMenu }) {
             title={lookups.error || en}
             onClick={() => {
               closeMenu();
-              setModal(key);
+              setModal({ key, route });
             }}
           >
             <span lang="zh-CN">{cn}</span>
@@ -140,7 +140,7 @@ export function Shortcuts({ hash, admin, menu, token, lookups, closeMenu }) {
           </a>
         ))}
       </nav>
-      {modal === "categories" && lookups.data && (
+      {modal?.route === route && modal.key === "categories" && lookups.data && (
         <Categories
           token={token}
           categories={lookups.data.categories}

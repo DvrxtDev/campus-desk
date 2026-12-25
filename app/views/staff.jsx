@@ -66,7 +66,7 @@ const ACTIONS = {
   },
 };
 
-export function StaffDesk({ token, pickup, params, user }) {
+export function StaffDesk({ token, pickup, params, user, navigate }) {
   const { t, zh, language } = useLocale();
 
   const view = ["all", "history"].includes(params.get("view"))
@@ -76,8 +76,7 @@ export function StaffDesk({ token, pickup, params, user }) {
     const q = new URLSearchParams(params);
     if (next === "open") q.delete("view");
     else q.set("view", next);
-    window.location.hash =
-      "/" + (pickup ? "pickup" : "staff") + (q.size ? "?" + q : "");
+    navigate((pickup ? "pickup" : "staff") + (q.size ? "?" + q : ""));
   }
   const state = useData("claims", token);
   const action = useAction();

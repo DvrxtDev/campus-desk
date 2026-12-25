@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { useLocale } from "./locale.jsx";
 import React, { useState, useEffect } from "react";
 import { Icon } from "./ui.jsx";
@@ -56,9 +57,13 @@ export function Portal({
     return () => window.removeEventListener("scroll", scroll);
   }, []);
   useEffect(() => {
-    setFind(false);
-    setMenu(false);
-  }, [hash]);
+    function closeTools() {
+      setFind(false);
+      setMenu(false);
+    }
+    window.addEventListener("hashchange", closeTools);
+    return () => window.removeEventListener("hashchange", closeTools);
+  }, []);
   const items = [
     ["browse", "招领信息", "Found items"],
     ...(!admin ? [["report?kind=lost", "寻物登记", "Report lost"]] : []),
@@ -112,7 +117,9 @@ export function Portal({
           href="#/browse"
           aria-label={t("Campus Lost and Found System home")}
         >
-          <img
+          <Image
+            unoptimized
+            loading="eager"
             src="/nuist/logo.png"
             alt="南京信息工程大学 · Nanjing University of Information Science and Technology"
             width="330"
@@ -219,7 +226,14 @@ export function Portal({
             lang={zh ? "zh-CN" : "en"}
             aria-label={t("Breadcrumb")}
           >
-            <img src="/nuist/icon-weizhi.png" alt="" />
+            <Image
+              unoptimized
+              loading="eager"
+              src="/nuist/icon-weizhi.png"
+              width={15}
+              height={20}
+              alt=""
+            />
             <a
               href="https://www.nuist.edu.cn/"
               target="_blank"
@@ -257,7 +271,9 @@ export function CampusFooter() {
     <footer className="campus-footer">
       <div className="wrap">
         <a href="https://www.nuist.edu.cn/" target="_blank" rel="noreferrer">
-          <img
+          <Image
+            unoptimized
+            loading="eager"
             src="/nuist/foot-logo.png"
             width="249"
             height="53"

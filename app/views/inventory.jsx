@@ -1,6 +1,6 @@
 import { useLocale } from "../locale.jsx";
 import { PlaceField } from "../places.jsx";
-import React, { useState, useEffect } from "react";
+import React, { useState, useMemo } from "react";
 import { useData, ref, day } from "../client.js";
 import { Icon, Status, Photo, Empty, Load } from "../ui.jsx";
 
@@ -47,8 +47,10 @@ export function Browse({ token, params, lookups, admin, navigate }) {
 
   const query = params.get("q") || "";
   const [expanded, setExpanded] = useState(false);
-  const [search, setSearch] = useState(query);
-  useEffect(() => setSearch(query), [query]);
+  // Preserve unsent text across filter changes, but not a new search or Back.
+  const source = useMemo(() => ({ query }), [query]);
+  const [draft, setDraft] = useState(null);
+  const search = draft?.source === source ? draft.text : query;
   const view = params.get("view") === "list" ? "list" : "grid";
   const order = params.get("order") || "recent";
   const category = params.get("category") || "";
@@ -92,7 +94,7 @@ export function Browse({ token, params, lookups, admin, navigate }) {
     if (key === "clear") {
       for (const name of ["q", "category", "location", "status"])
         next.delete(name);
-      setSearch("");
+      setDraft(null);
     } else if (value) next.set(key, value);
     else next.delete(key);
     if (!["page", "view"].includes(key)) next.delete("page");
@@ -136,7 +138,7 @@ export function Browse({ token, params, lookups, admin, navigate }) {
                 aria-label={t("Search inventory")}
                 placeholder={t("Search by item, room or ID")}
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => setDraft({ source, text: e.target.value })}
                 maxLength={120}
               />
               <button aria-label={t("Search")}>

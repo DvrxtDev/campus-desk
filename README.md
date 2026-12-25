@@ -132,4 +132,4 @@ deployment or redistribution requires appropriate permissions.
 
 ### AI assistance
 
-AI assistants were used for help. An early development workspace used ChatGPT. Claude Code helped with later fixes, tests and documents, and the commits prepared with it name it as co-author. The group is responsible for the final work.
+AI assistants were used for help. An early development workspace used ChatGPT. Claude Code helped with later fixes, tests and documents, and the commits prepared with it name it as co-author. Codex assisted with the final lint cleanup, regression checks, documentation and submission packaging. The group is responsible for the final work.

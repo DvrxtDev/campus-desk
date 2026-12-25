@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { useLocale } from "./locale.jsx";
 import React, { useEffect, useId, useRef, useState } from "react";
 
@@ -104,14 +105,17 @@ const ASSETS = [
   "glasses.webp",
   "notebook.webp",
 ];
-export function Photo({ item, className = "", eager = false }) {
+export function Photo(props) {
+  return <ItemPhoto key={props.item.image_key} {...props} />;
+}
+
+function ItemPhoto({ item, className = "", eager = false }) {
   const { t } = useLocale();
 
   const [upload, setUpload] = React.useState(null);
   const [failed, setFailed] = React.useState(false);
   const key = item.image_key;
   useEffect(() => {
-    setFailed(false);
     if (!key) return;
     const controller = new AbortController();
     const token = JSON.parse(
@@ -129,7 +133,7 @@ export function Photo({ item, className = "", eager = false }) {
       .then((blob) => {
         if (controller.signal.aborted) return;
         src = URL.createObjectURL(blob);
-        setUpload({ key, src });
+        setUpload(src);
       })
       .catch(() => {
         if (!controller.signal.aborted) setFailed(true);
@@ -141,7 +145,7 @@ export function Photo({ item, className = "", eager = false }) {
   }, [key]);
   const preset = ASSETS[item.photo];
   const url = key
-    ? upload?.key === key && upload.src
+    ? upload
     : preset && "/inventory/" + preset;
   return (
     <div
@@ -153,7 +157,9 @@ export function Photo({ item, className = "", eager = false }) {
       }
     >
       {url ? (
-        <img
+        <Image
+          unoptimized
+          fill
           src={url}
           alt=""
           loading={eager ? "eager" : "lazy"}

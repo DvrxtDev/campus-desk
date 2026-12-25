@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { useLocale } from "./locale.jsx";
 import React, { useState, useRef } from "react";
 import { ErrorText, Icon, Photo } from "./ui.jsx";
@@ -64,7 +65,11 @@ export function Upload({
         {existing ? (
           <Photo item={record} />
         ) : image ? (
-          <img
+          <Image
+            unoptimized
+            loading="eager"
+            width={76}
+            height={60}
             className="photo"
             src={image}
             alt={t("Selected photo preview")}

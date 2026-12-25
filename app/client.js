@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 const unreachable = "Could not reach the server. Check that the app is running.";
 
@@ -28,27 +28,50 @@ export async function request(path, token, method = "GET", body, signal) {
   return data;
 }
 
+// Restore only on the client. After a local change, React state takes
+// precedence even if storage is blocked or another tab writes to it.
+const noSubscription = () => () => {};
+export function useStoredState(storage, key) {
+  const [value, setValue] = useState();
+  const restored = useSyncExternalStore(
+    noSubscription,
+    () => {
+      if (value !== undefined) return null;
+      try {
+        return window[storage].getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+  return [value === undefined ? restored : value, setValue];
+}
+
 export function useData(path, token) {
-  const [state, setState] = useState({ loading: true });
+  const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  // Tie each response to one request, including retries and repeat visits.
+  const query = useMemo(() => ({ path, token, attempt }), [path, token, attempt]);
   useEffect(() => {
     const controller = new AbortController();
-    setState({ loading: true });
-    request(path, token, "GET", undefined, controller.signal)
+    request(query.path, query.token, "GET", undefined, controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) setState({ data });
+        if (!controller.signal.aborted) setResult({ query, state: { data } });
       })
       .catch((error) => {
         if (!controller.signal.aborted)
-          setState({
-            status: error.status,
-            error: error.message,
+          setResult({
+            query,
+            state: { status: error.status, error: error.message },
           });
       });
     return () => controller.abort();
-  }, [path, token, attempt]);
+  }, [query]);
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
-  return { ...state, reload };
+  return result?.query === query
+    ? { ...result.state, reload }
+    : { loading: true, reload };
 }
 
 export const today = () =>
