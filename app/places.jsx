@@ -1,6 +1,7 @@
+import Image from "next/image";
 import { useLocale } from "./locale.jsx";
 import { chinese } from "./translate.js";
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "./ui.jsx";
 
@@ -556,8 +557,7 @@ export function MapSurface({
   const { t } = useLocale();
 
   const area = useRef(),
-    gesture = useRef({ pointers: new Map() }),
-    live = useRef();
+    gesture = useRef({ pointers: new Map() });
   const [{ w, h }, resize] = useState({ w: 0, h: 0 });
   const [left, top, right, bottom] = home.bounds;
   const base = Math.max(
@@ -585,7 +585,7 @@ export function MapSurface({
       ),
     );
   }
-  live.current = zoom;
+  const zoomFromWheel = useEffectEvent(zoom);
   useEffect(() => {
     const el = area.current;
     const size = new ResizeObserver(() =>
@@ -595,7 +595,7 @@ export function MapSurface({
     function wheel(e) {
       e.preventDefault();
       const rect = el.getBoundingClientRect();
-      live.current(
+      zoomFromWheel(
         Math.exp(-limit(e.deltaY, -200, 200) * 0.0028),
         e.clientX - rect.left - rect.width / 2,
         e.clientY - rect.top - rect.height / 2,
@@ -706,7 +706,11 @@ export function MapSurface({
         const l = Math.round((i * 2048 - x0) * u),
           t = Math.round((j * 2048 - y0) * u);
         tiles.push(
-          <img
+          <Image
+            unoptimized
+            loading="eager"
+            width={256}
+            height={256}
             alt=""
             draggable={false}
             key={i + "_" + j}

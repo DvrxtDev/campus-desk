@@ -1,4 +1,4 @@
-export default {
+const translations = {
   "Campus directory":"校园地点目录",
   "Explore campus":"校园地图",
   "Find available items by building, or explore patterns in campus reports.":"按地点查找待认领物品，或查看校园报告分布。",
@@ -726,3 +726,5 @@ export default {
   "Complete the in-person check before approving.":"请先完成现场核验，再批准申请。",
   "was returned to you. Mark this report as recovered if it was the missing item.":"已归还给您。如果这就是您遗失的物品，请将此登记标记为已找回。",
 };
+
+export default translations;

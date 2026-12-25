@@ -8,7 +8,7 @@ import {
 import { useLocale, LocaleProvider } from "./locale.jsx";
 import React, { useEffect, useRef, useState } from "react";
 
-import { request, useData, today, ref, time, day } from "./client.js";
+import { request, useData, useStoredState, today, ref, time, day } from "./client.js";
 import {
   Photo,
   ConfirmDialog,
@@ -35,9 +35,9 @@ import { ClaimTimeline, PickupPass } from "./verification.jsx";
 function go(path) {
   location.hash = "/" + path;
 }
-function getSession() {
+function parseSession(raw) {
   try {
-    return JSON.parse(sessionStorage.getItem("campus-session"));
+    return JSON.parse(raw);
   } catch {
     return null;
   }
@@ -422,7 +422,6 @@ function Activity({ params, token, places }) {
   const action = useAction();
   const [edit, setEdit] = useState(null);
   const [withdraw, setWithdraw] = useState(null);
-  useEffect(() => setEdit(null), [tab]);
   async function changeClaim(claim, method, body) {
     try {
       await request("claims/" + claim.id, token, method, {
@@ -948,6 +947,7 @@ function Workspace({ session, closeSession, signIn }) {
           key={section + ":" + params.get("item")}
           token={token}
           pickup={section === "pickup"}
+          navigate={go}
           user={user}
           params={params}
         />
@@ -1017,9 +1017,9 @@ function Workspace({ session, closeSession, signIn }) {
 }
 
 export default function App() {
-  const [session, setSession] = useState(null);
+  const [raw, setSession] = useStoredState("sessionStorage", "campus-session");
+  const session = React.useMemo(() => parseSession(raw), [raw]);
   useEffect(() => {
-    setSession(getSession());
     function expired() {
       sessionStorage.removeItem("campus-session");
       setSession(null);
@@ -1029,7 +1029,7 @@ export default function App() {
     }
     addEventListener("session-ended", expired);
     return () => removeEventListener("session-ended", expired);
-  }, []);
+  }, [setSession]);
   return (
     <LocaleProvider>
       <Workspace
@@ -1039,8 +1039,9 @@ export default function App() {
           setSession(null);
         }}
         signIn={(value) => {
-          sessionStorage.setItem("campus-session", JSON.stringify(value));
-          setSession(value);
+          const serialized = JSON.stringify(value);
+          sessionStorage.setItem("campus-session", serialized);
+          setSession(serialized);
         }}
       />
     </LocaleProvider>

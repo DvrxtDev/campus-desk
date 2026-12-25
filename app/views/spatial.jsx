@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { useData } from "../client.js";
+import React, { useMemo, useState } from "react";
+import { useData, useStoredState } from "../client.js";
 import { useLocale } from "../locale.jsx";
 import { byQuery, campuses, MapSurface } from "../places.jsx";
 import { Icon, Load, PageTitle } from "../ui.jsx";
@@ -39,20 +39,18 @@ function MapExplorer({ mode, user, places, items = [], hotspots = [] }) {
   const [camera, move] = useState({ x: campuses[0].mid[0], y: campuses[0].mid[1], scale:.35 });
   const [query, setQuery] = useState("");
   const [selected, select] = useState(null);
-  const [recent, setRecent] = useState([]);
   const cacheKey = "nuist-map-recent-" + (user?.id || "guest");
-  useEffect(() => {
+  const [stored, setStored] = useStoredState("sessionStorage", cacheKey);
+  const recent = useMemo(() => {
     try {
-      const ids = JSON.parse(sessionStorage.getItem(cacheKey) || "[]");
-      setRecent(Array.isArray(ids) ? ids.filter(Number.isInteger).slice(0, 5) : []);
-    } catch { setRecent([]); }
-  }, [cacheKey]);
+      const ids = JSON.parse(stored || "[]");
+      return Array.isArray(ids) ? ids.filter(Number.isInteger).slice(0, 5) : [];
+    } catch { return []; }
+  }, [stored]);
   function remember(id) {
-    setRecent(previous => {
-      const next = recentPlaces(previous, id);
-      try { sessionStorage.setItem(cacheKey, JSON.stringify(next)); } catch {}
-      return next;
-    });
+    const next = JSON.stringify(recentPlaces(recent, id));
+    setStored(next);
+    try { sessionStorage.setItem(cacheKey, next); } catch {}
   }
   const points = useMemo(() => {
     const counts = placeCounts(items, places, mode);
@@ -102,7 +100,7 @@ function MapExplorer({ mode, user, places, items = [], hotspots = [] }) {
           <input value={query} onChange={e => setQuery(e.target.value)} placeholder={zh ? "临江楼 / 图书馆" : "Linjiang / Library"} />
         </label>
         {mode !== "lost" && !query && recentRows.length > 0 && <div className="spatial-recent">
-          <div><strong>{t("Recently searched locations")}</strong><button onClick={() => { setRecent([]); try { sessionStorage.removeItem(cacheKey); } catch {} }}>{t("Clear")}</button></div>
+          <div><strong>{t("Recently searched locations")}</strong><button onClick={() => { setStored(null); try { sessionStorage.removeItem(cacheKey); } catch {} }}>{t("Clear")}</button></div>
           {recentRows.map(p=><button key={p.id} onClick={()=>focus(p)}>{p.building}</button>)}
         </div>}
         <div className="spatial-list-title">{t(query ? "Search results" : "Locations with activity")} <span>{rows.length}</span></div>

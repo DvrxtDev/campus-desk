@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect } from "react";
+import { useStoredState } from "./client.js";
 import { chinese } from "./translate.js";
 
 const Locale = createContext({ language: "en" });
@@ -6,14 +7,8 @@ const storageKey = "nuist-locale";
 const original = (value) => value;
 
 export function LocaleProvider({ children }) {
-  const [language, setLanguage] = useState("en");
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(storageKey) === "zh-CN") setLanguage("zh-CN");
-    } catch {
-      /* Storage is optional in private browsers. */
-    }
-  }, []);
+  const [preferred, setLanguage] = useStoredState("localStorage", storageKey);
+  const language = preferred === "zh-CN" ? "zh-CN" : "en";
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);

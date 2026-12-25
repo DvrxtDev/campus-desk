@@ -4,7 +4,9 @@
 
 Run `npm test` from the repository root. The test runner uses temporary in-memory SQLite databases with the project's SQL migrations. It does not change the records in `.wrangler/state`.
 
-Last verified suite: **50 passed, 0 failed** on 24 December 2026 (30 route-level/integration test groups and 20 unit/pure-function checks). Includes legacy migration, server role boundaries, cross-campus access, audit rollback, matching, duplicates, location aliases, multilingual labels, hotspots, bcrypt migration, token forgery/expiry/revocation, stale or missing claim revisions, open in-person checks, sign-out of one session, photo retention after a matching failure, hotspot dates in China time, returned items on lost reports, transactional timelines and expired pickup pass renewal.
+On 26 December 2026, all 59 tests passed after lint cleanup (39 integration and 20 unit tests). The 25 December runs added three administration tests, bringing the total to 53, then six pickup and inventory tests.
+
+Earlier suite: **50 passed, 0 failed** on 24 December 2026 (30 route-level/integration test groups and 20 unit/pure-function checks). Includes legacy migration, server role boundaries, cross-campus access, audit rollback, matching, duplicates, location aliases, multilingual labels, hotspots, bcrypt migration, token forgery/expiry/revocation, stale or missing claim revisions, open in-person checks, sign-out of one session, photo retention after a matching failure, hotspot dates in China time, returned items on lost reports, transactional timelines and expired pickup pass renewal.
 
 The twelve migrations also apply to a new local database, and a second run changes nothing. A separate v13 database kept both alternative locations, their order and the original pin through the upgrade and a second run.
 
@@ -33,9 +35,9 @@ With 100 users at once, registering and opening the first pages took up to 9 sec
 - Screen readers
 - Camera scanning. The application has no scanner and staff type the code
 
-## Known lint findings
+## Lint history
 
-`npm run lint` reports 11 errors and 24 warnings, checked on 24 December 2026. The errors were already in the imported source and are not fixed. They come from React rules in the lint setup. They do not stop the tests, type check or build, and no visible fault was seen in the local checks.
+On 24 December 2026, ESLint reported 11 errors and 24 warnings. The table below records the original errors, line numbers and proposed fixes. On 26 December, the cleanup passed `npm run lint -- --max-warnings 0` with zero errors and zero warnings. No rules were relaxed.
 
 | File and line | Rule | Cause | Possible effect | Suggested fix |
 |---|---|---|---|---|
@@ -51,7 +53,7 @@ With 100 users at once, registering and opening the first pages took up to 9 sec
 | `app/views/spatial.jsx:47` | set-state-in-effect | Recent places are read after the first render | One extra render | Read them in the initial state and reset with a `key` |
 | `app/views/staff.jsx:79` | immutability | The page address is assigned inside the component | None seen | Move the assignment to a helper (tried in a separate copy, error cleared) |
 
-Fix these in a separate change. `client.js`, `locale.jsx` and `desk.jsx:1022` affect every page, so change them one at a time and check both languages.
+Browser checks covered session restoration, language switching, search, map interaction, image handling and staff navigation. The migration test retained the same 16 excluded columns and all assertions.
 
 ## Demo acceptance checklist
 
