@@ -940,3 +940,67 @@ test("claim changes without a revision are refused", async () => {
   await api("claims/" + id, student, "PATCH", { evidence: "Other tag" }, 400);
   await api("claims/" + id, student, "DELETE", {}, 400);
 });
+// Two students each hold a ready pass, so a code can be tried on the wrong claim.
+async function twoReadyPickups(context) {
+  const { api, staff, student, db } = context;
+  const rival = await login(api, "rival");
+  const ready = [];
+  for (const [itemId, owner] of [[24, student], [23, rival]]) {
+    const { id } = await api("claims", owner, "POST", { item_id: itemId, evidence: "Tag inside" }, 201);
+    await api("claims/" + id + "/decision", staff, "POST", { decision: "Approved", revision: 1 });
+    await api("operations/" + itemId, staff, "PATCH", { action: "intake", revision: 1, storage_slot: "P-" + itemId });
+    ready.push({ id, itemId, owner, path: "claims/" + id, code: (await api("claims/" + id, owner)).pickup_code });
+  }
+  const handover = (id) => ({
+    used: db.prepare("SELECT used_at FROM pickup_passes WHERE claim_id=?").get(id).used_at,
+    receipts: db.prepare("SELECT COUNT(*) n FROM pickups WHERE claim_id=?").get(id).n,
+    timeline: db.prepare("SELECT COUNT(*) n FROM claim_events WHERE claim_id=? AND event='Pickup confirmed'").get(id).n,
+    audit: db.prepare("SELECT COUNT(*) n FROM audit_logs WHERE entity='Claim' AND target_id=? AND event='Pickup confirmed'").get(id).n,
+  });
+  return { ready, handover };
+}
+const untouched = { used: null, receipts: 0, timeline: 0, audit: 0 };
+test("a pickup code works only for its own claim, only for staff and only when well formed", async () => {
+  const context = await setup();
+  const { api, staff } = context;
+  const { ready: [first, second], handover } = await twoReadyPickups(context);
+  await api(first.path + "/pickup", staff, "POST", { pickup_code: second.code }, 409);
+  for (const pickup_code of [undefined, "", "12345", 123456789012, [first.code], "x".repeat(101)])
+    await api(first.path + "/pickup", staff, "POST", { pickup_code }, 400);
+  await api(first.path + "/pickup", staff, "POST", { pickup_code: "------" }, 409);
+  await api(first.path + "/pickup", first.owner, "POST", { pickup_code: first.code }, 403);
+  await api(first.path + "/pickup", null, "POST", { pickup_code: first.code }, 401);
+  assert.deepEqual(handover(first.id), untouched);
+  assert.deepEqual(handover(second.id), untouched);
+  // Refused attempts must not spend either pass. Staff may type spaces and lower case.
+  await api(first.path + "/pickup", staff, "POST", { pickup_code: " " + first.code.toLowerCase().replace(/(.{4})(?=.)/g, "$1 ") });
+  assert.equal(handover(first.id).receipts, 1);
+  await api(second.path + "/pickup", staff, "POST", { pickup_code: second.code });
+});
+test("overlapping handovers of one pass create one receipt, event and audit entry", async () => {
+  const context = await setup();
+  const { api, db, staff, admin } = context;
+  const { ready: [first], handover } = await twoReadyPickups(context);
+  const attempts = await Promise.allSettled(
+    [staff, admin, staff].map((user) => api(first.path + "/pickup", user, "POST", { pickup_code: first.code })),
+  );
+  assert.equal(attempts.filter((a) => a.status === "fulfilled").length, 1);
+  for (const attempt of attempts.filter((a) => a.status === "rejected"))
+    assert.equal(attempt.reason.actual, 409);
+  const { used, ...counts } = handover(first.id);
+  assert.ok(used);
+  assert.deepEqual(counts, { receipts: 1, timeline: 1, audit: 1 });
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM audit_logs WHERE event='Item returned' AND target_id=?").get(first.itemId).n, 1);
+});
+test("a failed handover leaves the pass unused so staff can retry", async () => {
+  const context = await setup();
+  const { api, db, staff } = context;
+  const { ready: [first], handover } = await twoReadyPickups(context);
+  db.exec("CREATE TRIGGER stop_return BEFORE INSERT ON audit_logs WHEN NEW.event='Item returned' BEGIN SELECT RAISE(ABORT,'simulated failure');END");
+  await api(first.path + "/pickup", staff, "POST", { pickup_code: first.code }, 500);
+  assert.deepEqual(handover(first.id), untouched);
+  assert.equal((await api("operations/" + first.itemId, staff)).items[0].status, "Ready for pickup");
+  db.exec("DROP TRIGGER stop_return");
+  await api(first.path + "/pickup", staff, "POST", { pickup_code: first.code });
+  assert.equal((await api("operations/" + first.itemId, staff)).items[0].status, "Returned");
+});
