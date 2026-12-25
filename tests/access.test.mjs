@@ -940,3 +940,128 @@ test("claim changes without a revision are refused", async () => {
   await api("claims/" + id, student, "PATCH", { evidence: "Other tag" }, 400);
   await api("claims/" + id, student, "DELETE", {}, 400);
 });
+// Two students each hold a ready pass, so a code can be tried on the wrong claim.
+async function twoReadyPickups(context) {
+  const { api, staff, student, db } = context;
+  const rival = await login(api, "rival");
+  const ready = [];
+  for (const [itemId, owner] of [[24, student], [23, rival]]) {
+    const { id } = await api("claims", owner, "POST", { item_id: itemId, evidence: "Tag inside" }, 201);
+    await api("claims/" + id + "/decision", staff, "POST", { decision: "Approved", revision: 1 });
+    await api("operations/" + itemId, staff, "PATCH", { action: "intake", revision: 1, storage_slot: "P-" + itemId });
+    ready.push({ id, itemId, owner, path: "claims/" + id, code: (await api("claims/" + id, owner)).pickup_code });
+  }
+  const handover = (id) => ({
+    used: db.prepare("SELECT used_at FROM pickup_passes WHERE claim_id=?").get(id).used_at,
+    receipts: db.prepare("SELECT COUNT(*) n FROM pickups WHERE claim_id=?").get(id).n,
+    timeline: db.prepare("SELECT COUNT(*) n FROM claim_events WHERE claim_id=? AND event='Pickup confirmed'").get(id).n,
+    audit: db.prepare("SELECT COUNT(*) n FROM audit_logs WHERE entity='Claim' AND target_id=? AND event='Pickup confirmed'").get(id).n,
+  });
+  return { ready, handover };
+}
+const untouched = { used: null, receipts: 0, timeline: 0, audit: 0 };
+test("a pickup code works only for its own claim, only for staff and only when well formed", async () => {
+  const context = await setup();
+  const { api, staff } = context;
+  const { ready: [first, second], handover } = await twoReadyPickups(context);
+  await api(first.path + "/pickup", staff, "POST", { pickup_code: second.code }, 409);
+  for (const pickup_code of [undefined, "", "12345", 123456789012, [first.code], "x".repeat(101)])
+    await api(first.path + "/pickup", staff, "POST", { pickup_code }, 400);
+  await api(first.path + "/pickup", staff, "POST", { pickup_code: "------" }, 409);
+  await api(first.path + "/pickup", first.owner, "POST", { pickup_code: first.code }, 403);
+  await api(first.path + "/pickup", null, "POST", { pickup_code: first.code }, 401);
+  assert.deepEqual(handover(first.id), untouched);
+  assert.deepEqual(handover(second.id), untouched);
+  // Refused attempts must not spend either pass. Staff may type spaces and lower case.
+  await api(first.path + "/pickup", staff, "POST", { pickup_code: " " + first.code.toLowerCase().replace(/(.{4})(?=.)/g, "$1 ") });
+  assert.equal(handover(first.id).receipts, 1);
+  await api(second.path + "/pickup", staff, "POST", { pickup_code: second.code });
+});
+test("overlapping handovers of one pass create one receipt, event and audit entry", async () => {
+  const context = await setup();
+  const { api, db, staff, admin } = context;
+  const { ready: [first], handover } = await twoReadyPickups(context);
+  const attempts = await Promise.allSettled(
+    [staff, admin, staff].map((user) => api(first.path + "/pickup", user, "POST", { pickup_code: first.code })),
+  );
+  assert.equal(attempts.filter((a) => a.status === "fulfilled").length, 1);
+  for (const attempt of attempts.filter((a) => a.status === "rejected"))
+    assert.equal(attempt.reason.actual, 409);
+  const { used, ...counts } = handover(first.id);
+  assert.ok(used);
+  assert.deepEqual(counts, { receipts: 1, timeline: 1, audit: 1 });
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM audit_logs WHERE event='Item returned' AND target_id=?").get(first.itemId).n, 1);
+});
+test("a failed handover leaves the pass unused so staff can retry", async () => {
+  const context = await setup();
+  const { api, db, staff } = context;
+  const { ready: [first], handover } = await twoReadyPickups(context);
+  db.exec("CREATE TRIGGER stop_return BEFORE INSERT ON audit_logs WHEN NEW.event='Item returned' BEGIN SELECT RAISE(ABORT,'simulated failure');END");
+  await api(first.path + "/pickup", staff, "POST", { pickup_code: first.code }, 500);
+  assert.deepEqual(handover(first.id), untouched);
+  assert.equal((await api("operations/" + first.itemId, staff)).items[0].status, "Ready for pickup");
+  db.exec("DROP TRIGGER stop_return");
+  await api(first.path + "/pickup", staff, "POST", { pickup_code: first.code });
+  assert.equal((await api("operations/" + first.itemId, staff)).items[0].status, "Returned");
+});
+test("refused inventory actions change neither the item nor its history", async () => {
+  const { api, staff, db } = await setup();
+  const path = "operations/24";
+  const snapshot = () => ({
+    ...db.prepare("SELECT intake_at,intake_by,storage_slot,assigned_staff_id,archived_at,archive_reason,inventory_revision FROM found_items WHERE id=24").get(),
+    events: db.prepare("SELECT COUNT(*) n FROM audit_logs WHERE entity='Found item' AND target_id=24").get().n,
+  });
+  const refuse = async (body, status) => {
+    const before = snapshot();
+    await api(path, staff, "PATCH", body, status);
+    assert.deepEqual(snapshot(), before);
+  };
+  assert.equal((await api(path, staff)).items[0].status, "Awaiting intake");
+  await refuse({ action: "storage", revision: 1, storage_slot: "A-01" }, 409);
+  await refuse({ action: "archive", revision: 1, reason: "Not collected" }, 409);
+  await refuse({ action: "restore", revision: 1 }, 409);
+  await refuse({ action: "intake", storage_slot: "A-01" }, 400);
+  for (const storage_slot of [undefined, "   ", "x".repeat(61)])
+    await refuse({ action: "intake", revision: 1, storage_slot }, 400);
+  await refuse({ action: "dispose", revision: 1 }, 400);
+  await api(path, staff, "PATCH", { action: "intake", revision: 1, storage_slot: "A-01" });
+  // The current revision is sent, so these are refused because of the item's state.
+  await refuse({ action: "intake", revision: 2, storage_slot: "A-02" }, 409);
+  await refuse({ action: "restore", revision: 2 }, 409);
+});
+test("staff from another desk cannot read or change an inventory record", async () => {
+  const { api, staff, admin } = await setup();
+  await api("admin/staff/" + staff.user.id, admin, "PATCH", { active: true, desks: [2], revision: 1 });
+  const other = await login(api, "operator");
+  assert(!(await api("operations", other)).items.some((i) => i.id === 24));
+  await api("operations/24", other, "GET", null, 404);
+  await api("operations/24", other, "PATCH", { action: "intake", revision: 1, storage_slot: "A-01" }, 404);
+  const { items: [record], history } = await api("operations/24", admin);
+  assert.equal(record.status, "Awaiting intake");
+  assert.equal(record.inventory_revision, 1);
+  assert.deepEqual(history, []);
+});
+test("a returned item is locked and keeps its storage record", async () => {
+  const context = await setup();
+  const { api, staff } = context;
+  const { ready: [first] } = await twoReadyPickups(context);
+  const path = "operations/" + first.itemId;
+  const { items: [reserved] } = await api(path, staff);
+  assert.equal(reserved.status, "Ready for pickup");
+  await api(path, staff, "PATCH", { action: "archive", revision: reserved.inventory_revision, reason: "Reserved item" }, 409);
+  await api(first.path + "/pickup", staff, "POST", { pickup_code: first.code });
+  const returned = await api(path, staff);
+  assert.equal(returned.items[0].status, "Returned");
+  const revision = returned.items[0].inventory_revision;
+  for (const change of [
+    { action: "intake", storage_slot: "Z-9" },
+    { action: "storage", storage_slot: "Z-9" },
+    { action: "archive", reason: "Already returned" },
+    { action: "restore" },
+  ])
+    await api(path, staff, "PATCH", { ...change, revision }, 409);
+  const after = await api(path, staff);
+  assert.equal(after.items[0].storage_slot, "P-" + first.itemId);
+  assert.deepEqual(after.history, returned.history);
+  assert.deepEqual(after.history.map((e) => e.event), ["Item returned", "Item received"]);
+});
