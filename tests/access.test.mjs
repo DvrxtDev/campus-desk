@@ -1004,3 +1004,64 @@ test("a failed handover leaves the pass unused so staff can retry", async () => 
   await api(first.path + "/pickup", staff, "POST", { pickup_code: first.code });
   assert.equal((await api("operations/" + first.itemId, staff)).items[0].status, "Returned");
 });
+test("refused inventory actions change neither the item nor its history", async () => {
+  const { api, staff, db } = await setup();
+  const path = "operations/24";
+  const snapshot = () => ({
+    ...db.prepare("SELECT intake_at,intake_by,storage_slot,assigned_staff_id,archived_at,archive_reason,inventory_revision FROM found_items WHERE id=24").get(),
+    events: db.prepare("SELECT COUNT(*) n FROM audit_logs WHERE entity='Found item' AND target_id=24").get().n,
+  });
+  const refuse = async (body, status) => {
+    const before = snapshot();
+    await api(path, staff, "PATCH", body, status);
+    assert.deepEqual(snapshot(), before);
+  };
+  assert.equal((await api(path, staff)).items[0].status, "Awaiting intake");
+  await refuse({ action: "storage", revision: 1, storage_slot: "A-01" }, 409);
+  await refuse({ action: "archive", revision: 1, reason: "Not collected" }, 409);
+  await refuse({ action: "restore", revision: 1 }, 409);
+  await refuse({ action: "intake", storage_slot: "A-01" }, 400);
+  for (const storage_slot of [undefined, "   ", "x".repeat(61)])
+    await refuse({ action: "intake", revision: 1, storage_slot }, 400);
+  await refuse({ action: "dispose", revision: 1 }, 400);
+  await api(path, staff, "PATCH", { action: "intake", revision: 1, storage_slot: "A-01" });
+  // The current revision is sent, so these are refused because of the item's state.
+  await refuse({ action: "intake", revision: 2, storage_slot: "A-02" }, 409);
+  await refuse({ action: "restore", revision: 2 }, 409);
+});
+test("staff from another desk cannot read or change an inventory record", async () => {
+  const { api, staff, admin } = await setup();
+  await api("admin/staff/" + staff.user.id, admin, "PATCH", { active: true, desks: [2], revision: 1 });
+  const other = await login(api, "operator");
+  assert(!(await api("operations", other)).items.some((i) => i.id === 24));
+  await api("operations/24", other, "GET", null, 404);
+  await api("operations/24", other, "PATCH", { action: "intake", revision: 1, storage_slot: "A-01" }, 404);
+  const { items: [record], history } = await api("operations/24", admin);
+  assert.equal(record.status, "Awaiting intake");
+  assert.equal(record.inventory_revision, 1);
+  assert.deepEqual(history, []);
+});
+test("a returned item is locked and keeps its storage record", async () => {
+  const context = await setup();
+  const { api, staff } = context;
+  const { ready: [first] } = await twoReadyPickups(context);
+  const path = "operations/" + first.itemId;
+  const { items: [reserved] } = await api(path, staff);
+  assert.equal(reserved.status, "Ready for pickup");
+  await api(path, staff, "PATCH", { action: "archive", revision: reserved.inventory_revision, reason: "Reserved item" }, 409);
+  await api(first.path + "/pickup", staff, "POST", { pickup_code: first.code });
+  const returned = await api(path, staff);
+  assert.equal(returned.items[0].status, "Returned");
+  const revision = returned.items[0].inventory_revision;
+  for (const change of [
+    { action: "intake", storage_slot: "Z-9" },
+    { action: "storage", storage_slot: "Z-9" },
+    { action: "archive", reason: "Already returned" },
+    { action: "restore" },
+  ])
+    await api(path, staff, "PATCH", { ...change, revision }, 409);
+  const after = await api(path, staff);
+  assert.equal(after.items[0].storage_slot, "P-" + first.itemId);
+  assert.deepEqual(after.history, returned.history);
+  assert.deepEqual(after.history.map((e) => e.event), ["Item returned", "Item received"]);
+});
